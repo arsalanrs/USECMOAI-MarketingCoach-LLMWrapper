@@ -1,0 +1,73 @@
+{
+  "name": "USECMO.AI Marketing Strategy Coach - Basic",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "strategybot",
+        "responseMode": "responseNode"
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Basic workflow to test if it's working\nconst input = $input.first().json;\n\n// Simple check for session creation vs message\nconst isSessionCreation = !input.session_id || input.action === 'create_session' || input.action === undefined;\n\nif (isSessionCreation) {\n  // Session creation\n  const sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n  \n  return {\n    session_id: sessionId,\n    message: 'Hello! This is a SESSION CREATION response. The workflow is working!',\n    status: 'success',\n    session_info: {\n      phase: 'discovery',\n      progress: 0,\n      step_info: 'AI Marketing Strategy Coach',\n      tool_recommendation: null,\n      tool_execution: false\n    }\n  };\n} else {\n  // Message processing\n  const userMessage = input.message || input.user_message || '';\n  const sessionId = input.session_id;\n  \n  let aiResponse = '';\n  let toolRecommendation = null;\n  \n  if (userMessage.toLowerCase().includes('vision') || userMessage.toLowerCase().includes('strategy')) {\n    toolRecommendation = 'Vision Mapper';\n    aiResponse = 'Great! I recommend the Vision Mapper tool. This is a MESSAGE PROCESSING response with tool recommendation!';\n  } else {\n    aiResponse = 'I understand. This is a MESSAGE PROCESSING response without tool recommendation!';\n  }\n  \n  return {\n    session_id: sessionId,\n    message: aiResponse,\n    status: 'success',\n    session_info: {\n      phase: 'discovery',\n      progress: 25,\n      step_info: 'AI Marketing Strategy Coach',\n      tool_recommendation: toolRecommendation,\n      tool_execution: toolRecommendation !== null\n    }\n  };\n}"
+      },
+      "id": "ai-coach-logic",
+      "name": "AI Coach Logic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "response-to-frontend",
+      "name": "Response to Frontend",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Coach Logic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Coach Logic": {
+      "main": [
+        [
+          {
+            "node": "Response to Frontend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2025-01-19T00:00:00.000Z",
+  "versionId": "1"
+}
+

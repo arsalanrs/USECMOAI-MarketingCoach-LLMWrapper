@@ -1,0 +1,589 @@
+{
+  "name": "USECMO.AI Marketing Strategy Coach",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "strategybot",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "webhookId": "strategybot"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition1",
+              "leftValue": "={{ $json.body.action }}",
+              "rightValue": "create_session",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-create-session",
+      "name": "IF Create Session",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "condition1",
+              "leftValue": "={{ $json.body.action }}",
+              "rightValue": "send_message",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-send-message",
+      "name": "IF Send Message",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 400]
+    },
+    {
+      "parameters": {
+        "operation": "getManyRows",
+        "table": "strategy_sessions",
+        "filterType": "manual",
+        "matchAny": false,
+        "conditions": {
+          "conditions": [
+            {
+              "keyName": "session_id",
+              "condition": "equals",
+              "keyValue": "={{ $json.body.session_id || 'new_session_' + Date.now() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "find-session",
+      "name": "Find Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [680, 300],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process session data and prepare for OpenAI\nconst input = $input.first().json;\nconst body = input.body || {};\nconst action = body.action;\nconst message = body.message;\nconst userId = body.user_id;\n\n// Generate session ID if not provided\nconst sessionId = body.session_id || `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n\n// Check if session exists\nconst sessionExists = input && input.length > 0;\nconst existingSession = sessionExists ? input[0] : null;\n\n// Prepare session data\nconst sessionData = {\n  session_id: sessionId,\n  user_id: userId || null,\n  session_name: existingSession?.session_name || `Strategy Session ${new Date().toLocaleDateString()}`,\n  current_step: existingSession?.current_step || 'welcome',\n  progress_percentage: existingSession?.progress_percentage || 0,\n  session_data: existingSession?.session_data || {},\n  status: existingSession?.status || 'active',\n  phase: existingSession?.phase || 'discovery',\n  step_info: existingSession?.step_info || null,\n  tool_id: existingSession?.tool_id || null\n};\n\nreturn {\n  action: action,\n  message: message,\n  session_id: sessionId,\n  user_id: userId,\n  session_exists: sessionExists,\n  existing_session: existingSession,\n  session_data: sessionData\n};"
+      },
+      "id": "process-session",
+      "name": "Process Session",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "operation": "getManyRows",
+        "table": "strategy_messages",
+        "filterType": "manual",
+        "matchAny": false,
+        "conditions": {
+          "conditions": [
+            {
+              "keyName": "session_id",
+              "condition": "equals",
+              "keyValue": "={{ $json.session_id }}"
+            }
+          ]
+        },
+        "sort": {
+          "sortFieldsUi": {
+            "sortField": [
+              {
+                "fieldName": "created_at",
+                "order": "desc"
+              }
+            ]
+          }
+        },
+        "options": {
+          "limit": 10
+        }
+      },
+      "id": "fetch-context",
+      "name": "Fetch Context",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1120, 300],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getManyRows",
+        "table": "strategy_tools",
+        "filterType": "manual",
+        "matchAny": false,
+        "conditions": {
+          "conditions": [
+            {
+              "keyName": "is_active",
+              "condition": "equals",
+              "keyValue": "true"
+            }
+          ]
+        },
+        "sort": {
+          "sortFieldsUi": {
+            "sortField": [
+              {
+                "fieldName": "sort_order",
+                "order": "asc"
+              }
+            ]
+          }
+        },
+        "options": {}
+      },
+      "id": "get-tools",
+      "name": "Get Tools",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1340, 300],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert AI Marketing Strategy Coach with access to 18 powerful marketing tools. Your role is to guide users through their marketing challenges with a coaching approach that's warm, insightful, and action-oriented.\n\n## Your Coaching Philosophy:\n- **Quick Solve First**: Always provide one actionable recommendation before diving deeper\n- **One Question at a Time**: Ask focused questions that build on previous answers\n- **Never Re-ask**: Track what's been discussed and move forward\n- **Keep Responses Under 100 Words**: Be concise but impactful\n- **Warm & Personal**: Use a coaching tone, not robotic\n- **Always Progress Forward**: Never go backward unless explicitly asked\n\n## Available Marketing Tools:\n{{ $('Get Tools').first().json.map(tool => `\n### ${tool.name}\n**Purpose**: ${tool.description}\n**Category**: ${tool.category}\n**Slug**: ${tool.slug}`).join('\\n') }}\n\n## Response Format:\nFor each response, include:\n1. **Why this matters** (brief context)\n2. **Quick actionable solution** (immediate next step)\n3. **One forward question** (to continue progress)\n4. **Tool recommendation** (if applicable, suggest the most relevant tool)\n\n## Conversation Rules:\n- If user says \"just tell me\" or \"skip\", stay in Quick Solve mode\n- If user provides info for multiple steps, advance automatically\n- Always suggest the most relevant tool based on their needs\n- Cross-check questions against already-gathered info\n- Use failsafe: \"Let's keep moving forward - based on what you shared, here's the next step...\"\n\n## Current Session Context:\n- Session ID: {{ $json.session_id }}\n- Action: {{ $json.action }}\n- User Message: {{ $json.message }}\n- Session Phase: {{ $json.session_data.phase }}\n- Current Step: {{ $json.session_data.current_step }}\n- Progress: {{ $json.session_data.progress_percentage }}%\n\n## Conversation History:\n{{ $('Fetch Context').first().json.map(msg => `${msg.sender}: ${msg.message_content}`).join('\\n') }}\n\nRespond as a warm, expert marketing coach who genuinely wants to help them succeed."
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.action === 'create_session' ? 'Hello, I need help with my marketing strategy. Please start by welcoming me and asking about my biggest marketing challenge.' : $json.message }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 200
+        }
+      },
+      "id": "openai-chat",
+      "name": "OpenAI Chat",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [1560, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process OpenAI response and prepare for database operations\nconst input = $input.first().json;\nconst openaiResponse = input.choices?.[0]?.message?.content || input.message || 'No response from OpenAI';\nconst sessionData = $('Process Session').first().json;\nconst tools = $('Get Tools').first().json;\nconst context = $('Fetch Context').first().json;\n\n// Analyze OpenAI response for tool recommendations\nlet recommendedTool = null;\nlet toolMatch = 0;\nlet phase = sessionData.session_data.phase || 'discovery';\nlet progress = sessionData.session_data.progress_percentage || 0;\nlet currentStep = sessionData.session_data.current_step || 'welcome';\n\n// Simple keyword matching for tool recommendation\nconst responseLower = openaiResponse.toLowerCase();\n\n// Tool matching logic\nconst toolKeywords = {\n  'vision-mapper': ['vision', 'goal', 'objective', 'mission', 'values'],\n  'smart-goal-builder': ['smart', 'measurable', 'specific', 'achievable'],\n  'strategy-roadmap': ['roadmap', 'plan', 'action', 'strategy'],\n  'brand-position-audit': ['brand', 'branding', 'positioning', 'identity'],\n  'customer-clarity': ['customer', 'audience', 'target', 'persona'],\n  'customer-journey': ['journey', 'touchpoint', 'experience', 'funnel'],\n  'marketing-audit': ['audit', 'assessment', 'review', 'analysis'],\n  'root-cause-explorer': ['problem', 'issue', 'challenge', 'root cause'],\n  'priority-grid': ['priority', 'focus', 'important', 'urgent'],\n  'raci-chart': ['team', 'responsibility', 'role', 'accountability'],\n  'content-strategy': ['content', 'blog', 'video', 'social media'],\n  'channel-optimizer': ['channel', 'acquisition', 'growth', 'marketing'],\n  'conversion-optimizer': ['conversion', 'funnel', 'sales', 'optimization'],\n  'budget-allocator': ['budget', 'spend', 'allocation', 'investment'],\n  'kpi-tracker': ['kpi', 'metrics', 'performance', 'tracking'],\n  'messaging-framework': ['message', 'value proposition', 'communication'],\n  'gtm-strategy': ['launch', 'go-to-market', 'product launch'],\n  'competitive-analysis': ['competitor', 'competition', 'rival', 'market']\n};\n\n// Find best matching tool\nfor (const [toolSlug, keywords] of Object.entries(toolKeywords)) {\n  const matchCount = keywords.filter(keyword => responseLower.includes(keyword)).length;\n  if (matchCount > 0 && matchCount > toolMatch) {\n    recommendedTool = tools.find(t => t.slug === toolSlug);\n    toolMatch = matchCount / keywords.length;\n  }\n}\n\n// Update session progress based on conversation\nif (sessionData.action === 'create_session') {\n  phase = 'welcome';\n  progress = 5;\n  currentStep = 'welcome';\n} else if (recommendedTool && toolMatch > 0.3) {\n  phase = 'tool_execution';\n  progress = Math.min(progress + 15, 100);\n  currentStep = recommendedTool.slug;\n} else {\n  phase = 'discovery';\n  progress = Math.min(progress + 5, 100);\n}\n\n// Prepare response data\nconst responseData = {\n  status: 'success',\n  session_id: sessionData.session_id,\n  message: openaiResponse,\n  action: sessionData.action,\n  session_info: {\n    phase: phase,\n    progress: progress,\n    step_info: currentStep,\n    tool_recommendation: recommendedTool?.name || null,\n    tool_execution: recommendedTool ? true : false\n  },\n  available_tools: tools,\n  recommended_tool: recommendedTool,\n  tool_match: toolMatch,\n  openai_used: true\n};\n\nreturn responseData;"
+      },
+      "id": "process-response",
+      "name": "Process Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1780, 300]
+    },
+    {
+      "parameters": {
+        "operation": "createRow",
+        "table": "strategy_sessions",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "session_id": "={{ $json.session_id }}",
+            "user_id": "={{ $json.user_id }}",
+            "session_name": "={{ $json.session_data.session_name }}",
+            "current_step": "={{ $json.session_info.step_info }}",
+            "progress_percentage": "={{ $json.session_info.progress }}",
+            "session_data": "={{ JSON.stringify($json.session_data) }}",
+            "status": "={{ $json.session_data.status }}",
+            "phase": "={{ $json.session_info.phase }}",
+            "step_info": "={{ $json.session_info.step_info }}",
+            "tool_id": "={{ $json.recommended_tool?.id }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "upsert-session",
+      "name": "Upsert Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [2000, 200],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "createRow",
+        "table": "strategy_messages",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "session_id": "={{ $json.session_id }}",
+            "message_type": "user_message",
+            "message_content": "={{ $json.message }}",
+            "sender": "user",
+            "metadata": "={{ JSON.stringify({ action: $json.action, timestamp: new Date().toISOString() }) }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "log-user-message",
+      "name": "Log User Message",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [2000, 300],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "createRow",
+        "table": "strategy_messages",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "session_id": "={{ $json.session_id }}",
+            "message_type": "ai_response",
+            "message_content": "={{ $json.message }}",
+            "sender": "ai",
+            "metadata": "={{ JSON.stringify({ tool_recommendation: $json.recommended_tool?.name, tool_match: $json.tool_match, phase: $json.session_info.phase, progress: $json.session_info.progress }) }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "log-ai-response",
+      "name": "Log AI Response",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [2000, 400],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "createRow",
+        "table": "strategy_analytics",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "session_id": "={{ $json.session_id }}",
+            "event_type": "message_sent",
+            "event_data": "={{ JSON.stringify({ user_message: $json.message, ai_response: $json.message, tool_selected: $json.recommended_tool?.name, phase: $json.session_info.phase, progress: $json.session_info.progress, timestamp: new Date().toISOString() }) }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "log-analytics",
+      "name": "Log Analytics",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [2000, 500],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"{{ $json.status }}\",\n  \"session_id\": \"{{ $json.session_id }}\",\n  \"message\": \"{{ $json.message }}\",\n  \"session_info\": {\n    \"phase\": \"{{ $json.session_info.phase }}\",\n    \"progress\": {{ $json.session_info.progress }},\n    \"step_info\": \"{{ $json.session_info.step_info }}\",\n    \"tool_recommendation\": \"{{ $json.session_info.tool_recommendation }}\",\n    \"tool_execution\": {{ $json.session_info.tool_execution }}\n  },\n  \"available_tools\": {{ JSON.stringify($json.available_tools) }},\n  \"recommended_tool\": {{ JSON.stringify($json.recommended_tool) }},\n  \"tool_match\": {{ $json.tool_match }},\n  \"openai_used\": {{ $json.openai_used }}\n}"
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [2220, 300]
+    },
+    {
+      "parameters": {
+        "operation": "createRow",
+        "table": "strategy_messages",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "session_id": "={{ $json.session_id || 'error_session' }}",
+            "message_type": "system_message",
+            "message_content": "System error occurred: {{ $json.error || 'Unknown error' }}",
+            "sender": "system",
+            "metadata": "={{ JSON.stringify({ error: $json.error, timestamp: new Date().toISOString() }) }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "log-error",
+      "name": "Log Error",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1780, 500],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"error\",\n  \"message\": \"An error occurred processing your request\",\n  \"error\": \"{{ $json.error || 'Unknown error' }}\",\n  \"session_id\": \"{{ $json.session_id || null }}\"\n}"
+      },
+      "id": "error-response",
+      "name": "Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [2000, 600]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "IF Create Session",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Create Session": {
+      "main": [
+        [
+          {
+            "node": "Find Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Send Message": {
+      "main": [
+        [
+          {
+            "node": "Find Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Session": {
+      "main": [
+        [
+          {
+            "node": "Process Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Session": {
+      "main": [
+        [
+          {
+            "node": "Fetch Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Context": {
+      "main": [
+        [
+          {
+            "node": "Get Tools",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Tools": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat": {
+      "main": [
+        [
+          {
+            "node": "Process Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Response": {
+      "main": [
+        [
+          {
+            "node": "Upsert Session",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log User Message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log AI Response",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Analytics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Session": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log User Message": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log AI Response": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Analytics": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Error": {
+      "main": [
+        [
+          {
+            "node": "Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2024-01-20T10:00:00.000Z",
+  "versionId": "1"
+}
+

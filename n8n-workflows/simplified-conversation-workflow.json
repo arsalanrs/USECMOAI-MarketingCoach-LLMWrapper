@@ -1,0 +1,355 @@
+{
+  "name": "Simplified Conversation Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "conversation",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "webhookId": "conversation-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract data from webhook\nconst sessionId = $input.first().json.session_id;\nconst message = $input.first().json.message;\nconst userId = $input.first().json.user_id || null;\nconst projectId = $input.first().json.project_id || null;\n\n// Validate required fields\nif (!sessionId || !message) {\n  throw new Error('session_id and message are required');\n}\n\nreturn {\n  sessionId,\n  message,\n  userId,\n  projectId,\n  timestamp: new Date().toISOString()\n};"
+      },
+      "id": "extract-data",
+      "name": "Extract Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "table": "strategy_sessions",
+        "filterType": "manual",
+        "conditions": {
+          "conditions": [
+            {
+              "keyName": "session_id",
+              "condition": "equal",
+              "keyValue": "={{ $json.sessionId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "check-session",
+      "name": "Check Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [680, 300],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "session-exists",
+              "leftValue": "={{ $json.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "session-exists-check",
+      "name": "Session Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "table": "strategy_sessions",
+        "columns": "session_id,user_id,project_id,status,phase,progress",
+        "values": "={{ $('Extract Data').first().json.sessionId }},={{ $('Extract Data').first().json.userId }},={{ $('Extract Data').first().json.projectId }},active,discovery,0",
+        "options": {}
+      },
+      "id": "create-session",
+      "name": "Create Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1120, 200],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "strategy_messages",
+        "columns": "session_id,message_type,message_content",
+        "values": "={{ $('Extract Data').first().json.sessionId }},user,={{ $('Extract Data').first().json.message }}",
+        "options": {}
+      },
+      "id": "save-user-message",
+      "name": "Save User Message",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1340, 300],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "table": "strategy_messages",
+        "filterType": "manual",
+        "conditions": {
+          "conditions": [
+            {
+              "keyName": "session_id",
+              "condition": "equal",
+              "keyValue": "={{ $('Extract Data').first().json.sessionId }}"
+            }
+          ]
+        },
+        "sort": {
+          "sort": [
+            {
+              "field": "timestamp",
+              "direction": "asc"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "get-conversation-history",
+      "name": "Get Conversation History",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1560, 300],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build conversation context for OpenAI\nconst messages = $input.first().json;\nconst sessionId = $('Extract Data').first().json.sessionId;\n\n// Convert messages to OpenAI format\nconst conversationHistory = messages.map(msg => ({\n  role: msg.message_type === 'user' ? 'user' : 'assistant',\n  content: msg.message_content\n}));\n\n// Add system message with tool knowledge\nconst systemMessage = {\n  role: 'system',\n  content: `You are a marketing strategy coach with access to 18 specialized marketing tools. You have complete knowledge of:\n\n1. Vision Mapper - Define marketing vision and strategic direction\n2. Strategic Smart Goal Builder - Create SMART goals aligned with business objectives\n3. Strategy-to-Action Roadmap - Transform strategy into actionable implementation plans\n4. Brand Position Audit - Analyze and optimize brand positioning\n5. Customer Clarity Canvas - Gain deep insights into target customers\n6. Customer Journey Blueprint - Map the complete customer experience journey\n7. Marketing Audit Checklist - Comprehensive audit of current marketing efforts\n8. Root Cause Explorer - Identify and analyze root causes of marketing challenges\n9. Priority Focus Grid - Prioritize marketing initiatives using strategic frameworks\n10. RACI Clarity Chart - Define roles and responsibilities for marketing initiatives\n11. KPI Builder Board - Design and track key performance indicators\n12. Positioning Script Generator - Create compelling positioning statements and messaging\n13. Experiment Builder Framework - Design and execute marketing experiments\n14. Analytics Setup Validator - Ensure proper analytics tracking and measurement\n15. Data Integration Blueprint - Integrate data sources for comprehensive insights\n16. Data Dashboard Wireframe - Design effective data visualization dashboards\n17. Insight-to-Action Framework - Convert data insights into actionable strategies\n18. Resource Planning Matrix - Plan and allocate marketing resources effectively\n\nYou should guide users through a structured 3-phase process:\n- Discovery (0-25%): Understand challenges and business context\n- Tool Execution (25-75%): Guide through specific marketing tools\n- Analysis & Completion (75-100%): Synthesize information and generate deliverables\n\nCurrent session: ${sessionId}\nBe helpful, professional, and focus on actionable marketing strategies.`\n};\n\n// Combine system message with conversation history\nconst fullContext = [systemMessage, ...conversationHistory];\n\nreturn {\n  messages: fullContext,\n  sessionId: sessionId\n};"
+      },
+      "id": "build-context",
+      "name": "Build Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1780, 300]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "create",
+        "model": "gpt-4",
+        "messages": "={{ $json.messages }}",
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 1000
+        }
+      },
+      "id": "openai-chat",
+      "name": "OpenAI Chat",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [2000, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "strategy_messages",
+        "columns": "session_id,message_type,message_content",
+        "values": "={{ $('Build Context').first().json.sessionId }},assistant,={{ $json.choices[0].message.content }}",
+        "options": {}
+      },
+      "id": "save-ai-response",
+      "name": "Save AI Response",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [2220, 300],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": true,\n  \"message\": \"{{ $('OpenAI Chat').first().json.choices[0].message.content }}\",\n  \"session_id\": \"{{ $('Build Context').first().json.sessionId }}\",\n  \"timestamp\": \"{{ new Date().toISOString() }}\"\n}",
+        "options": {}
+      },
+      "id": "respond-to-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [2440, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Data": {
+      "main": [
+        [
+          {
+            "node": "Check Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Session": {
+      "main": [
+        [
+          {
+            "node": "Session Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Session Exists?": {
+      "main": [
+        [
+          {
+            "node": "Save User Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Session": {
+      "main": [
+        [
+          {
+            "node": "Save User Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save User Message": {
+      "main": [
+        [
+          {
+            "node": "Get Conversation History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Conversation History": {
+      "main": [
+        [
+          {
+            "node": "Build Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Context": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat": {
+      "main": [
+        [
+          {
+            "node": "Save AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save AI Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2024-01-15T10:00:00.000Z",
+  "versionId": "1"
+}

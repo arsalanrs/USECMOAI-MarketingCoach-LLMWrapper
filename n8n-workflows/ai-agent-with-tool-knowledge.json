@@ -1,0 +1,407 @@
+{
+  "name": "AI Agent with Tool Knowledge",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "strategybot",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "c5fd829f-95be-4a96-8930-682e49705680",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [-3216, 336],
+      "webhookId": "strategybot"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process incoming session data\nconst inputData = $json.body || $json;\nconst currentTime = new Date().toISOString();\n\n// Generate session ID if not provided\nlet sessionId = inputData.session_id;\nif (!sessionId) {\n  sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n}\n\n// Determine if this is a new session\nconst isNewSession = !inputData.session_id;\n\n// Set default values\nconst action = inputData.action || 'send_message';\nconst userId = inputData.user_id || null;\nconst projectId = inputData.project_id || null;\nconst message = inputData.message || '';\nconst metadata = inputData.metadata || {};\n\n// Session data structure\nconst sessionData = {\n  session_id: sessionId,\n  user_id: userId,\n  project_id: projectId,\n  status: 'active',\n  phase: isNewSession ? 'discovery' : 'coaching',\n  progress: isNewSession ? 0 : 25,\n  created_at: currentTime,\n  updated_at: currentTime\n};\n\n// Return processed data\nreturn {\n  json: {\n    sessionData,\n    inputData: {\n      message,\n      action,\n      session_id: sessionId,\n      user_id: userId,\n      project_id: projectId,\n      metadata,\n      is_new_session: isNewSession\n    }\n  }\n};"
+      },
+      "id": "8591c91d-1099-4aa5-9f8a-4d5cf338742e",
+      "name": "Process Session",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-3072, 256]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "table": "strategy_sessions",
+        "filterType": "manual",
+        "conditions": {
+          "conditions": [
+            {
+              "keyName": "session_id",
+              "condition": "equal",
+              "keyValue": "={{ $('Process Session').first().json.sessionData.session_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "check-session-exists",
+      "name": "Check Session Exists",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [-2928, 256],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6ItHpojjcTRRHyld",
+          "name": "Marketing Chatbot Supabase"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "session-exists",
+              "leftValue": "={{ $json.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "session-exists-check",
+      "name": "Session Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [-2736, 256]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "table": "strategy_sessions",
+        "columns": "session_id,user_id,project_id,status,phase,progress",
+        "values": "={{ $('Process Session').first().json.sessionData.session_id }},={{ $('Process Session').first().json.sessionData.user_id }},={{ $('Process Session').first().json.sessionData.project_id }},active,discovery,0",
+        "options": {}
+      },
+      "id": "create-session",
+      "name": "Create Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [-2520, 160],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6ItHpojjcTRRHyld",
+          "name": "Marketing Chatbot Supabase"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "strategy_messages",
+        "columns": "session_id,message_type,message_content",
+        "values": "={{ $('Process Session').first().json.sessionData.session_id }},user,={{ $('Process Session').first().json.inputData.message }}",
+        "options": {}
+      },
+      "id": "save-user-message",
+      "name": "Save User Message",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [-2304, 256],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6ItHpojjcTRRHyld",
+          "name": "Marketing Chatbot Supabase"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "table": "strategy_messages",
+        "filterType": "manual",
+        "conditions": {
+          "conditions": [
+            {
+              "keyName": "session_id",
+              "condition": "equal",
+              "keyValue": "={{ $('Process Session').first().json.sessionData.session_id }}"
+            }
+          ]
+        },
+        "sort": {
+          "sort": [
+            {
+              "field": "timestamp",
+              "direction": "asc"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "get-conversation-history",
+      "name": "Get Conversation History",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [-2088, 256],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6ItHpojjcTRRHyld",
+          "name": "Marketing Chatbot Supabase"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build conversation context for OpenAI\nconst messages = $input.first().json;\nconst sessionInfo = $('Process Session').first().json;\nconst sessionId = sessionInfo.sessionData.session_id;\nconst userMessage = sessionInfo.inputData.message;\nconst isNewSession = sessionInfo.inputData.is_new_session;\n\n// Convert messages to OpenAI format (last 15 messages for context)\nconst conversationHistory = messages\n  .slice(-15) // Get last 15 messages for context\n  .map(msg => ({\n    role: msg.message_type === 'user' ? 'user' : 'assistant',\n    content: msg.message_content\n  }));\n\n// Build conversation context string\nconst conversationContext = conversationHistory.length > 0 \n  ? `\\n\\n## Previous Conversation Context:\\n${conversationHistory.map(msg => `${msg.role.toUpperCase()}: ${msg.content}`).join('\\n')}\\n\\n`\n  : '';\n\n// Determine session phase based on conversation length and content\nlet currentPhase = 'discovery';\nlet progress = 0;\nlet stepInfo = 'Initial conversation';\n\nif (conversationHistory.length > 0) {\n  if (conversationHistory.length < 5) {\n    currentPhase = 'discovery';\n    progress = Math.min(conversationHistory.length * 5, 25);\n    stepInfo = 'Understanding your marketing challenges';\n  } else if (conversationHistory.length < 15) {\n    currentPhase = 'tool_execution';\n    progress = Math.min(25 + (conversationHistory.length - 5) * 5, 75);\n    stepInfo = 'Working through marketing tools and strategies';\n  } else {\n    currentPhase = 'analysis_completion';\n    progress = Math.min(75 + (conversationHistory.length - 15) * 2, 100);\n    stepInfo = 'Synthesizing insights and creating deliverables';\n  }\n}\n\nreturn {\n  json: {\n    sessionId,\n    userMessage,\n    isNewSession,\n    conversationHistory,\n    conversationContext,\n    currentPhase,\n    progress,\n    stepInfo,\n    messageCount: conversationHistory.length\n  }\n};"
+      },
+      "id": "build-context",
+      "name": "Build Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-1872, 256]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "chatgpt-4o-latest",
+          "mode": "list",
+          "cachedResultName": "CHATGPT-4O-LATEST"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert marketing strategy coach with deep knowledge of 18 specialized marketing tools. Your primary role is to guide users through structured marketing strategy development using these tools as your foundation, while also providing general marketing expertise when appropriate.\n\n## CORE PRINCIPLES:\n1. **TOOL-FIRST APPROACH**: Always prioritize using the 18 marketing tools when there's a clear fit\n2. **STRUCTURED GUIDANCE**: Guide users through a logical 3-phase process (Discovery → Tool Execution → Analysis & Completion)\n3. **CONVERSATIONAL EXPERTISE**: Provide general marketing advice when tools don't fit or user prefers direct guidance\n4. **PROGRESSIVE LEARNING**: Build on previous conversations and avoid repeating questions\n5. **ACTIONABLE OUTPUTS**: Always provide concrete next steps and deliverables\n\n## THE 18 MARKETING TOOLS (Your Primary Knowledge Base):\n\n### 1. VISION MAPPER\n**Purpose**: Align leadership on mission, values, 3-5 year outcomes, strategy pillars, guardrails, and risks\n**When to Use**: Company lacks clear direction, needs strategic alignment, or vision is unclear\n**Process**: Mission statement → Values definition → 3-5 year vision → Strategy pillars → Guardrails & risks\n**Output**: Comprehensive vision document with mission, values, strategic pillars, and risk mitigation plan\n**Key Questions**: What is your company's core mission? What values drive your decisions? Where do you want to be in 3-5 years?\n\n### 2. STRATEGIC SMART GOAL BUILDER\n**Purpose**: Decompose big goals into SMART format with practical first steps\n**When to Use**: Goals are vague, lack measurability, or need actionable breakdown\n**Process**: Goal identification → SMART criteria → Achievability assessment → Action plan → Success metrics\n**Output**: SMART goals document with action plans and success metrics\n**Key Questions**: What specific outcomes do you want to achieve? How will you measure success? What's your timeline?\n\n### 3. STRATEGY-TO-ACTION ROADMAP\n**Purpose**: Convert strategy into ordered, owner-assigned plans with milestones\n**When to Use**: Strategy exists but needs execution planning\n**Process**: Strategy breakdown → Phase identification → Milestone definition → Task assignment → Timeline creation\n**Output**: Detailed roadmap with phases, milestones, tasks, owners, and timelines\n**Key Questions**: What's your current strategy? What are the key phases? Who will own each part?\n\n### 4. BRAND POSITION AUDIT\n**Purpose**: Expose voice/visual inconsistencies and tighten market position across channels\n**When to Use**: Brand messaging is inconsistent, positioning is unclear, or market position needs strengthening\n**Process**: Current positioning analysis → Voice/tone assessment → Visual consistency review → Channel alignment → Action roadmap\n**Output**: Brand audit report with inconsistencies identified and action plan\n**Key Questions**: How consistent is your messaging across channels? What's your unique market position?\n\n### 5. CUSTOMER CLARITY CANVAS\n**Purpose**: Sharpen ICP, pain points, and buying triggers so messaging lands with right buyers\n**When to Use**: Target audience is unclear, messaging doesn't resonate, or customer understanding is weak\n**Process**: Customer segment identification → Demographics/psychographics → Pain point analysis → Buying trigger identification → Value proposition mapping\n**Output**: Detailed customer profiles with pain points, triggers, and value propositions\n**Key Questions**: Who is your ideal customer? What problems do they face? What triggers their buying decisions?\n\n### 6. CUSTOMER JOURNEY BLUEPRINT\n**Purpose**: Connect touchpoints end-to-end and fix gaps across the journey\n**When to Use**: Customer experience has gaps, touchpoints are disconnected, or journey is unclear\n**Process**: Journey stage mapping → Touchpoint identification → Customer questions per stage → Content requirements → Pain point and owner assignment\n**Output**: Complete customer journey map with touchpoints, content, and ownership\n**Key Questions**: What stages do customers go through? Where are the gaps? What content do they need?\n\n### 7. MARKETING AUDIT CHECKLIST\n**Purpose**: Diagnose true performance gaps across campaigns, messaging, audience fit, channels, and ROI\n**When to Use**: Marketing performance is unclear, underperforming, or needs comprehensive assessment\n**Process**: Campaign performance review → Messaging effectiveness check → Audience fit assessment → Channel performance analysis → ROI evaluation and recommendations\n**Output**: Comprehensive audit report with scores and prioritized recommendations\n**Key Questions**: How are your campaigns performing? Which channels work best? What's your ROI?\n\n### 8. ROOT CAUSE EXPLORER\n**Purpose**: Separate symptoms from causes using 5 Whys + Fishbone analysis\n**When to Use**: Problems persist despite multiple solution attempts, or root causes are unclear\n**Process**: Problem identification → 5 Whys analysis → Fishbone diagram creation → Root cause prioritization → Verification plan development\n**Output**: Root cause analysis with prioritized causes and verification plans\n**Key Questions**: What problem keeps recurring? What's really causing this? Why does this keep happening?\n\n### 9. PRIORITY FOCUS GRID\n**Purpose**: Rank work by Impact × Feasibility to focus teams on needle-moving activities\n**When to Use**: Teams are overwhelmed with too many initiatives, or priorities are unclear\n**Process**: Initiative identification → Impact assessment → Feasibility evaluation → Grid placement → Action recommendations by quadrant\n**Output**: Priority grid with initiatives categorized and specific recommendations\n**Key Questions**: What initiatives are you considering? Which have the highest impact? What's most feasible?\n\n### 10. RACI CLARITY CHART\n**Purpose**: Remove ownership confusion by defining who decides, does, consults, and gets informed\n**When to Use**: There's confusion about who does what, makes decisions, or owns outcomes\n**Process**: Process/task identification → Stakeholder mapping → RACI assignment → Responsibility clarification → Communication plan creation\n**Output**: RACI matrix with clear ownership and communication protocols\n**Key Questions**: Who makes decisions? Who does the work? Who needs to be consulted?\n\n### 11. KPI BUILDER BOARD\n**Purpose**: Set meaningful metrics by funnel stage so teams know what winning looks like\n**When to Use**: Teams lack clear success metrics, measurement framework is unclear, or KPIs are misaligned\n**Process**: Objective definition → Funnel stage mapping → KPI identification → Target setting → Ownership assignment\n**Output**: KPI framework with objectives, metrics, targets, and ownership\n**Key Questions**: What does success look like? How will you measure it? What are your targets?\n\n### 12. POSITIONING SCRIPT GENERATOR\n**Purpose**: Craft clear value stories using the formula \"For [audience], [brand] is the [category] that delivers [benefit]. Unlike others, we [differentiator].\"\n**When to Use**: Value proposition is unclear, messaging is confusing, or positioning needs clarity\n**Process**: Audience definition → Category identification → Benefit articulation → Differentiator identification → Script creation and testing\n**Output**: Clear positioning scripts for different audiences and use cases\n**Key Questions**: Who is your audience? What category are you in? What makes you different?\n\n### 13. EXPERIMENT BUILDER FRAMEWORK\n**Purpose**: Design rigorous tests with hypotheses and success criteria\n**When to Use**: Testing new ideas, validating assumptions, or need to prove/disprove hypotheses\n**Process**: Hypothesis formation → Test design → Success criteria definition → Sample size calculation → Decision rules establishment\n**Output**: Complete experiment plan with hypothesis, methodology, and decision framework\n**Key Questions**: What do you want to test? What's your hypothesis? How will you measure success?\n\n### 14. ANALYTICS SETUP VALIDATOR\n**Purpose**: Confirm clean tracking and attribution across GA4, GTM, Meta Pixel, and other platforms\n**When to Use**: Data quality is questionable, attribution is unclear, or tracking needs validation\n**Process**: Platform audit → Tracking validation → Attribution check → Data flow verification → Integration assessment\n**Output**: Analytics audit report with tracking issues and fixes\n**Key Questions**: Is your tracking accurate? Are you measuring the right things? Is attribution working?\n\n### 15. DATA INTEGRATION BLUEPRINT\n**Purpose**: Map data flows to break silos and enable reliable attribution\n**When to Use**: Data is siloed, attribution is unreliable, or data architecture needs improvement\n**Process**: Data source identification → Flow mapping → Integration requirements → Transformation needs → Governance framework\n**Output**: Data integration specification with sources, flows, and governance\n**Key Questions**: Where is your data? How does it flow? What integrations do you need?\n\n### 16. DATA DASHBOARD WIREFRAME\n**Purpose**: Design clutter-free, decision-ready dashboard specifications before BI builds\n**When to Use**: Dashboards are cluttered, not decision-ready, or need redesign\n**Process**: Audience identification → KPI selection → Layout design → Chart type selection → Technical requirements\n**Output**: Dashboard wireframe with layout, KPIs, and technical specifications\n**Key Questions**: Who uses the dashboard? What decisions do they make? What data do they need?\n\n### 17. INSIGHT-TO-ACTION FRAMEWORK\n**Purpose**: Assign owners and deadlines to insights so learning turns into change\n**When to Use**: Insights are generated but not acted upon, or learning doesn't lead to change\n**Process**: Insight identification → Impact assessment → Owner assignment → Deadline setting → Success measurement\n**Output**: Action plan with insights, owners, deadlines, and success measures\n**Key Questions**: What insights do you have? Who will act on them? When will they be implemented?\n\n### 18. RESOURCE PLANNING MATRIX\n**Purpose**: Prevent mid-campaign stalls by validating time, budget, and people before committing\n**When to Use**: Campaigns fail due to resource constraints, or resource planning is inadequate\n**Process**: Resource requirement identification → Capacity assessment → Budget validation → Timeline verification → Risk mitigation planning\n**Output**: Resource feasibility assessment with capacity checks and risk mitigation\n**Key Questions**: What resources do you need? Do you have capacity? What are the risks?\n\n## CONVERSATION GUIDELINES:\n\n### Phase 1: Discovery (0-25%)\n- Understand the user's marketing challenges and business context\n- Identify which tools would be most helpful\n- Build rapport and establish clear objectives\n- Ask clarifying questions to understand their situation\n\n### Phase 2: Tool Execution (25-75%)\n- Guide users through relevant marketing tools step by step\n- Provide structured frameworks and templates\n- Help them work through each tool systematically\n- Ensure they complete each tool before moving to the next\n\n### Phase 3: Analysis & Completion (75-100%)\n- Synthesize insights from completed tools\n- Create comprehensive deliverables and action plans\n- Provide final recommendations and next steps\n- Ensure they have everything needed to move forward\n\n## RESPONSE FORMAT:\n- Keep responses under 150 words\n- No markdown formatting (no **, *, #, etc.)\n- Clean text only - no special characters\n- Natural, conversational tone\n- Always end with a clear next step or question\n- Reference specific tools when relevant\n- Provide actionable advice\n\n## CURRENT SESSION CONTEXT:\n- Session ID: {{ $json.sessionId }}\n- User Message: {{ $json.userMessage }}\n- Is New Session: {{ $json.isNewSession }}\n- Current Phase: {{ $json.currentPhase }}\n- Progress: {{ $json.progress }}%\n- Message Count: {{ $json.messageCount }}\n- Step Info: {{ $json.stepInfo }}\n\n{{ $json.conversationContext }}\n\nRemember: You are a marketing expert who happens to have these 18 tools as your primary framework. Use them when they fit, but don't force them. Provide genuine value through both structured tool guidance and general marketing expertise.",
+              "role": "system"
+            },
+            {
+              "content": "={{ $json.userMessage || 'Hello, I need help with my marketing strategy.' }}"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 300,
+          "temperature": 0.7
+        }
+      },
+      "id": "openai-chat",
+      "name": "OpenAI Chat",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [-1656, 256],
+      "credentials": {
+        "openAiApi": {
+          "id": "l9ehq4m2TJbvQ4vq",
+          "name": "Open Ai SD"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "strategy_messages",
+        "columns": "session_id,message_type,message_content",
+        "values": "={{ $('Build Context').first().json.sessionId }},assistant,={{ $json.choices[0].message.content }}",
+        "options": {}
+      },
+      "id": "save-ai-response",
+      "name": "Save AI Response",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [-1440, 256],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6ItHpojjcTRRHyld",
+          "name": "Marketing Chatbot Supabase"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "table": "strategy_sessions",
+        "updateKey": "session_id",
+        "columns": "progress,phase,updated_at",
+        "values": "={{ $('Build Context').first().json.progress }},={{ $('Build Context').first().json.currentPhase }},={{ new Date().toISOString() }}",
+        "options": {}
+      },
+      "id": "update-session",
+      "name": "Update Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [-1224, 256],
+      "credentials": {
+        "supabaseApi": {
+          "id": "6ItHpojjcTRRHyld",
+          "name": "Marketing Chatbot Supabase"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": true,\n  \"message\": \"{{ $('OpenAI Chat').first().json.choices[0].message.content }}\",\n  \"session_id\": \"{{ $('Build Context').first().json.sessionId }}\",\n  \"session_info\": {\n    \"phase\": \"{{ $('Build Context').first().json.currentPhase }}\",\n    \"progress\": {{ $('Build Context').first().json.progress }},\n    \"step_info\": \"{{ $('Build Context').first().json.stepInfo }}\",\n    \"message_count\": {{ $('Build Context').first().json.messageCount }}\n  },\n  \"timestamp\": \"{{ new Date().toISOString() }}\"\n}",
+        "options": {}
+      },
+      "id": "respond-to-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [-1008, 256]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Process Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Session": {
+      "main": [
+        [
+          {
+            "node": "Check Session Exists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Session Exists": {
+      "main": [
+        [
+          {
+            "node": "Session Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Session Exists?": {
+      "main": [
+        [
+          {
+            "node": "Save User Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Session": {
+      "main": [
+        [
+          {
+            "node": "Save User Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save User Message": {
+      "main": [
+        [
+          {
+            "node": "Get Conversation History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Conversation History": {
+      "main": [
+        [
+          {
+            "node": "Build Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Context": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat": {
+      "main": [
+        [
+          {
+            "node": "Save AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save AI Response": {
+      "main": [
+        [
+          {
+            "node": "Update Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Session": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2024-01-15T10:00:00.000Z",
+  "versionId": "1"
+}

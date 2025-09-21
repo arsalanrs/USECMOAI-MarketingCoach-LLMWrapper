@@ -1,0 +1,80 @@
+{
+  "name": "USECMO.AI Marketing Strategy Coach - Simple Test",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "strategybot",
+        "responseMode": "responseNode"
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Simple test workflow to verify it's working\nconst input = $input.first().json;\n\nconsole.log('Input received:', JSON.stringify(input, null, 2));\n\n// Check if this is a session creation or message\nconst isSessionCreation = !input.session_id || input.action === 'create_session' || input.action === undefined;\n\nconsole.log('Is session creation:', isSessionCreation);\nconsole.log('Session ID:', input.session_id);\nconsole.log('Action:', input.action);\n\nif (isSessionCreation) {\n  // Session creation\n  const sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n  \n  return {\n    session_id: sessionId,\n    message: 'Hello! I\'m your AI Marketing Strategy Coach. This is a SESSION CREATION response.',\n    status: 'success',\n    session_info: {\n      phase: 'discovery',\n      progress: 0,\n      step_info: 'AI Marketing Strategy Coach',\n      tool_recommendation: null,\n      tool_execution: false\n    },\n    available_tools: [\n      { id: '1', name: 'Vision Mapper', slug: 'vision-mapper', description: 'For overall strategy and goal setting', category: 'Strategy' },\n      { id: '2', name: 'Customer Clarity Canvas', slug: 'customer-clarity-canvas', description: 'For understanding target customers', category: 'Research' }\n    ]\n  };\n} else {\n  // Message processing\n  const userMessage = input.message || input.user_message || '';\n  const sessionId = input.session_id;\n  \n  console.log('Processing message:', userMessage);\n  \n  let aiResponse = '';\n  let toolRecommendation = null;\n  let phase = 'discovery';\n  let progress = 25;\n  \n  const userInputLower = userMessage.toLowerCase();\n  \n  if (userInputLower.includes('vision') || userInputLower.includes('strategy') || userInputLower.includes('goal')) {\n    toolRecommendation = 'Vision Mapper';\n    aiResponse = 'Great choice! The Vision Mapper will help us create a clear, aligned marketing vision.\\n\\n**Why this matters:** A clear vision ensures all marketing efforts work toward the same goal.\\n\\n**Let\\'s start with the Vision Mapper:**\\n\\n**Step 1: Business Vision**\\nWhat is your company\\'s ultimate vision for the next 3-5 years?';\n    phase = 'tool_execution';\n  } else if (userInputLower.includes('customer') || userInputLower.includes('audience') || userInputLower.includes('persona')) {\n    toolRecommendation = 'Customer Clarity Canvas';\n    aiResponse = 'Excellent! The Customer Clarity Canvas will help us deeply understand your customers.\\n\\n**Why this matters:** Knowing your customers intimately is the foundation of effective marketing.\\n\\n**Let\\'s start with the Customer Clarity Canvas:**\\n\\n**Step 1: Customer Discovery**\\nWho is your ideal customer? Describe them in detail.';\n    phase = 'tool_execution';\n  } else {\n    aiResponse = 'I understand. Let me help you with that.\\n\\n**Why this matters:** Every marketing challenge has a solution when approached systematically.\\n\\n**Quick Solution:** Start by clearly defining what success looks like for this challenge.\\n\\n**Two paths forward:**\\n(A) Let\\'s act on this quick solution now\\n(B) Let\\'s dive deeper with structured tools\\n\\nWhat would you prefer?';\n    phase = 'quick_solve';\n  }\n  \n  return {\n    session_id: sessionId,\n    message: aiResponse,\n    status: 'success',\n    session_info: {\n      phase: phase,\n      progress: progress,\n      step_info: 'AI Marketing Strategy Coach',\n      tool_recommendation: toolRecommendation,\n      tool_execution: toolRecommendation !== null\n    },\n    available_tools: [\n      { id: '1', name: 'Vision Mapper', slug: 'vision-mapper', description: 'For overall strategy and goal setting', category: 'Strategy' },\n      { id: '2', name: 'Customer Clarity Canvas', slug: 'customer-clarity-canvas', description: 'For understanding target customers', category: 'Research' }\n    ]\n  };\n}"
+      },
+      "id": "ai-coach-logic",
+      "name": "AI Coach Logic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "response-to-frontend",
+      "name": "Response to Frontend",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Coach Logic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Coach Logic": {
+      "main": [
+        [
+          {
+            "node": "Response to Frontend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2025-01-19T00:00:00.000Z",
+      "updatedAt": "2025-01-19T00:00:00.000Z",
+      "id": "marketing-coach-simple-test",
+      "name": "Marketing Coach - Simple Test"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2025-01-19T00:00:00.000Z",
+  "versionId": "1"
+}
+

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>n8n Webhook Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 8px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 4px; overflow-x: auto; }
+        .log { max-height: 300px; overflow-y: auto; background: #f8f9fa; padding: 10px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 n8n Webhook Test</h1>
+        <p>This page tests the connection to your n8n webhook at <code>https://n8n.srv873320.hstgr.cloud/webhook/strategybot</code></p>
+        
+        <div class="test-section">
+            <h3>Test 1: Start New Session</h3>
+            <button onclick="testStartSession()">Send "start" message</button>
+            <div id="startResult"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>Test 2: Send Message to Session</h3>
+            <input type="text" id="sessionId" placeholder="Session ID" style="width: 300px; padding: 5px;">
+            <input type="text" id="message" placeholder="Message" style="width: 300px; padding: 5px;">
+            <button onclick="testSendMessage()">Send Message</button>
+            <div id="messageResult"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>Debug Logs</h3>
+            <button onclick="clearLogs()">Clear Logs</button>
+            <div id="logs" class="log"></div>
+        </div>
+    </div>
+
+    <script>
+        const webhookUrl = 'https://n8n.srv873320.hstgr.cloud/webhook/strategybot';
+        let currentSessionId = null;
+
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logDiv = document.getElementById('logs');
+            const logEntry = document.createElement('div');
+            logEntry.innerHTML = `<strong>[${timestamp}]</strong> ${message}`;
+            logEntry.style.color = type === 'error' ? 'red' : type === 'success' ? 'green' : 'black';
+            logDiv.appendChild(logEntry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('logs').innerHTML = '';
+        }
+
+        async function testStartSession() {
+            log('🚀 Testing start session...');
+            const resultDiv = document.getElementById('startResult');
+            resultDiv.innerHTML = '<p>Testing...</p>';
+            
+            try {
+                const response = await fetch(webhookUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        message: 'start',
+                        timestamp: new Date().toISOString()
+                    })
+                });
+
+                log(`📡 Response status: ${response.status}`);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    log(`❌ HTTP Error: ${response.status} - ${errorText}`, 'error');
+                    resultDiv.innerHTML = `<div class="error"><h4>Error ${response.status}</h4><pre>${errorText}</pre></div>`;
+                    return;
+                }
+
+                const data = await response.json();
+                log(`✅ Response received: ${JSON.stringify(data)}`, 'success');
+                
+                currentSessionId = data.session_id;
+                document.getElementById('sessionId').value = currentSessionId || '';
+                
+                resultDiv.innerHTML = `
+                    <div class="success">
+                        <h4>✅ Success!</h4>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    </div>
+                `;
+                
+            } catch (error) {
+                log(`❌ Network Error: ${error.message}`, 'error');
+                resultDiv.innerHTML = `<div class="error"><h4>Network Error</h4><p>${error.message}</p></div>`;
+            }
+        }
+
+        async function testSendMessage() {
+            const sessionId = document.getElementById('sessionId').value;
+            const message = document.getElementById('message').value;
+            
+            if (!sessionId || !message) {
+                alert('Please enter both session ID and message');
+                return;
+            }
+            
+            log(`🚀 Sending message to session ${sessionId}: "${message}"`);
+            const resultDiv = document.getElementById('messageResult');
+            resultDiv.innerHTML = '<p>Testing...</p>';
+            
+            try {
+                const response = await fetch(webhookUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        session_id: sessionId,
+                        message: message,
+                        timestamp: new Date().toISOString()
+                    })
+                });
+
+                log(`📡 Response status: ${response.status}`);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    log(`❌ HTTP Error: ${response.status} - ${errorText}`, 'error');
+                    resultDiv.innerHTML = `<div class="error"><h4>Error ${response.status}</h4><pre>${errorText}</pre></div>`;
+                    return;
+                }
+
+                const data = await response.json();
+                log(`✅ Response received: ${JSON.stringify(data)}`, 'success');
+                
+                resultDiv.innerHTML = `
+                    <div class="success">
+                        <h4>✅ Success!</h4>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    </div>
+                `;
+                
+            } catch (error) {
+                log(`❌ Network Error: ${error.message}`, 'error');
+                resultDiv.innerHTML = `<div class="error"><h4>Network Error</h4><p>${error.message}</p></div>`;
+            }
+        }
+
+        // Auto-test on load
+        window.onload = function() {
+            log('🔧 Webhook test page loaded');
+            log(`📍 Testing webhook: ${webhookUrl}`);
+        };
+    </script>
+</body>
+</html>
+
+

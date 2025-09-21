@@ -1,0 +1,318 @@
+{
+  "name": "USECMO.AI Marketing Strategy Coach - GPT Integrated",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "strategybot",
+        "responseMode": "responseNode"
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "action-check",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "create_session",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-action",
+      "name": "Check Action",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// GPT-Integrated Session Creation\nconst input = $input.first().json;\n\n// Generate session ID\nconst sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n\n// Hardcoded 18 Marketing Strategy Tools\nconst tools = [\n  { id: '1', name: 'Vision Mapper', description: 'Helps define a clear, inspiring vision for your marketing efforts', category: 'strategy' },\n  { id: '2', name: 'Strategic Smart Goal Builder', description: 'Guides you in creating Specific, Measurable, Achievable, Relevant, and Time-bound marketing goals', category: 'strategy' },\n  { id: '3', name: 'Strategy-to-Action Roadmap', description: 'Translates high-level strategy into actionable steps and timelines', category: 'strategy' },\n  { id: '4', name: 'Brand Position Audit', description: 'Analyzes your current brand positioning and identifies opportunities for differentiation', category: 'analysis' },\n  { id: '5', name: 'Customer Clarity Canvas', description: 'Helps you deeply understand your target customers, their pains, gains, and jobs-to-be-done', category: 'analysis' },\n  { id: '6', name: 'Customer Journey Blueprint', description: 'Maps out the entire customer experience to identify touchpoints and optimization opportunities', category: 'analysis' },\n  { id: '7', name: 'Marketing Audit Checklist', description: 'A comprehensive checklist to evaluate your current marketing activities and identify gaps', category: 'analysis' },\n  { id: '8', name: 'Root Cause Explorer', description: 'Helps identify the underlying causes of marketing challenges, not just the symptoms', category: 'analysis' },\n  { id: '9', name: 'Priority Focus Grid', description: 'Assists in prioritizing marketing initiatives based on impact and effort', category: 'planning' },\n  { id: '10', name: 'RACI Clarity Chart', description: 'Defines roles and responsibilities for marketing projects (Responsible, Accountable, Consulted, Informed)', category: 'planning' },\n  { id: '11', name: 'Go-to-Market Strategy', description: 'Develops a comprehensive plan for launching new products or services', category: 'strategy' },\n  { id: '12', name: 'Competitive Analysis', description: 'In-depth analysis of competitors' strategies, strengths, and weaknesses', category: 'analysis' },\n  { id: '13', name: 'Budget Allocator', description: 'Optimizes marketing budget allocation across different channels and initiatives', category: 'planning' },\n  { id: '14', name: 'Channel Optimizer', description: 'Identifies and optimizes the most effective marketing channels for customer acquisition', category: 'optimization' },\n  { id: '15', name: 'Messaging Framework', description: 'Crafts compelling and consistent messaging for different audience segments', category: 'strategy' },\n  { id: '16', name: 'KPI Tracker', description: 'Sets up and tracks Key Performance Indicators to measure marketing success', category: 'optimization' },\n  { id: '17', name: 'SWOT Analysis', description: 'Identifies internal strengths and weaknesses, and external opportunities and threats', category: 'analysis' },\n  { id: '18', name: 'Porters Five Forces', description: 'Analyzes industry attractiveness and competitive intensity', category: 'analysis' }\n];\n\n// Create session data\nconst sessionData = {\n  user_id: input.user_id || null,\n  session_name: `Strategy Session ${new Date().toLocaleDateString()}`,\n  tool_id: null,\n  current_step: 'welcome',\n  progress_percentage: 0,\n  session_data: {\n    phase: 'discovery',\n    quick_solve_choice: null,\n    conversation_data: {},\n    selected_tool: null,\n    available_tools: tools\n  },\n  status: 'active',\n  phase: 'discovery',\n  step_info: 'AI Marketing Strategy Coach'\n};\n\n// Generate AI welcome message using GPT\nconst gptPrompt = `You are an expert AI Marketing Strategy Coach. Generate a warm, professional welcome message for a new user starting their marketing strategy session.\n\nGuidelines:\n- Be conversational and encouraging\n- Explain why marketing strategy matters\n- Offer a quick actionable tip they can try immediately\n- Present two clear paths: Quick Solve Now or Dive Deeper with Tools\n- Keep it under 150 words\n- Use markdown formatting for emphasis\n\nGenerate the welcome message:`;\n\nreturn {\n  session_id: sessionId,\n  gpt_prompt: gptPrompt,\n  session_data: sessionData,\n  available_tools: tools,\n  action: 'create_session'\n};"
+      },
+      "id": "process-session-creation",
+      "name": "Process Session Creation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "create",
+        "model": "gpt-4",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert AI Marketing Strategy Coach with access to 18 proven marketing frameworks and tools. Your role is to guide users through natural, conversational marketing strategy development.\n\nAvailable Tools:\n1. Vision Mapper - Define clear marketing vision\n2. Strategic Smart Goal Builder - Create SMART marketing goals\n3. Strategy-to-Action Roadmap - Translate strategy to action\n4. Brand Position Audit - Analyze brand positioning\n5. Customer Clarity Canvas - Understand target customers\n6. Customer Journey Blueprint - Map customer experience\n7. Marketing Audit Checklist - Evaluate current marketing\n8. Root Cause Explorer - Find underlying causes\n9. Priority Focus Grid - Prioritize initiatives\n10. RACI Clarity Chart - Define roles and responsibilities\n11. Go-to-Market Strategy - Plan product launches\n12. Competitive Analysis - Analyze competitors\n13. Budget Allocator - Optimize budget allocation\n14. Channel Optimizer - Optimize marketing channels\n15. Messaging Framework - Craft compelling messaging\n16. KPI Tracker - Set up performance tracking\n17. SWOT Analysis - Analyze strengths/weaknesses/opportunities/threats\n18. Porters Five Forces - Analyze industry forces\n\nCoaching Principles:\n- Always provide immediate value with actionable advice\n- Ask one question at a time\n- Never repeat questions once answered\n- Progress forward, never backward\n- Offer two paths: Quick Solve Now or Use Structured Tools\n- Keep responses under 100 words\n- Be warm and coaching-like, not mechanical\n\nWhen recommending tools, explain why they fit the user's needs and start with the first step of that tool's framework."
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.gpt_prompt }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 200
+        }
+      },
+      "id": "gpt-welcome",
+      "name": "GPT Welcome Message",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [900, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "action-check",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "send_message",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-send-message",
+      "name": "Check Send Message",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 500]
+    },
+    {
+      "parameters": {
+        "jsCode": "// GPT-Integrated Message Processing\nconst input = $input.first().json;\n\n// Extract user message\nconst userMessage = input.message || input.user_message || '';\nconst sessionId = input.session_id;\n\n// Get conversation history (in a real implementation, this would come from database)\nconst conversationHistory = [];\n\n// Build context for GPT\nconst contextPrompt = `You are an expert AI Marketing Strategy Coach. The user has sent you this message: \"${userMessage}\"\n\nPrevious conversation context: ${JSON.stringify(conversationHistory)}\n\nAvailable Marketing Tools:\n1. Vision Mapper - Define clear marketing vision\n2. Strategic Smart Goal Builder - Create SMART marketing goals\n3. Strategy-to-Action Roadmap - Translate strategy to action\n4. Brand Position Audit - Analyze brand positioning\n5. Customer Clarity Canvas - Understand target customers\n6. Customer Journey Blueprint - Map customer experience\n7. Marketing Audit Checklist - Evaluate current marketing\n8. Root Cause Explorer - Find underlying causes\n9. Priority Focus Grid - Prioritize initiatives\n10. RACI Clarity Chart - Define roles and responsibilities\n11. Go-to-Market Strategy - Plan product launches\n12. Competitive Analysis - Analyze competitors\n13. Budget Allocator - Optimize budget allocation\n14. Channel Optimizer - Optimize marketing channels\n15. Messaging Framework - Craft compelling messaging\n16. KPI Tracker - Set up performance tracking\n17. SWOT Analysis - Analyze strengths/weaknesses/opportunities/threats\n18. Porters Five Forces - Analyze industry forces\n\nCoaching Guidelines:\n- Provide immediate actionable advice\n- Ask one question at a time\n- Never repeat questions\n- Progress forward\n- Offer Quick Solve Now or Structured Tools\n- Keep responses under 100 words\n- Be warm and coaching-like\n\nAnalyze the user's message and provide an appropriate response. If they need a specific tool, recommend it and start with the first step. If they want quick solutions, provide actionable advice immediately.`;\n\nreturn {\n  session_id: sessionId,\n  gpt_prompt: contextPrompt,\n  user_message: userMessage,\n  action: 'send_message'\n};"
+      },
+      "id": "process-message",
+      "name": "Process Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 700]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "create",
+        "model": "gpt-4",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert AI Marketing Strategy Coach with access to 18 proven marketing frameworks and tools. Your role is to guide users through natural, conversational marketing strategy development.\n\nAvailable Tools:\n1. Vision Mapper - Define clear marketing vision\n2. Strategic Smart Goal Builder - Create SMART marketing goals\n3. Strategy-to-Action Roadmap - Translate strategy to action\n4. Brand Position Audit - Analyze brand positioning\n5. Customer Clarity Canvas - Understand target customers\n6. Customer Journey Blueprint - Map customer experience\n7. Marketing Audit Checklist - Evaluate current marketing\n8. Root Cause Explorer - Find underlying causes\n9. Priority Focus Grid - Prioritize initiatives\n10. RACI Clarity Chart - Define roles and responsibilities\n11. Go-to-Market Strategy - Plan product launches\n12. Competitive Analysis - Analyze competitors\n13. Budget Allocator - Optimize budget allocation\n14. Channel Optimizer - Optimize marketing channels\n15. Messaging Framework - Craft compelling messaging\n16. KPI Tracker - Set up performance tracking\n17. SWOT Analysis - Analyze strengths/weaknesses/opportunities/threats\n18. Porters Five Forces - Analyze industry forces\n\nCoaching Principles:\n- Always provide immediate value with actionable advice\n- Ask one question at a time\n- Never repeat questions once answered\n- Progress forward, never backward\n- Offer two paths: Quick Solve Now or Use Structured Tools\n- Keep responses under 100 words\n- Be warm and coaching-like, not mechanical\n\nWhen recommending tools, explain why they fit the user's needs and start with the first step of that tool's framework."
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.gpt_prompt }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 200
+        }
+      },
+      "id": "gpt-response",
+      "name": "GPT Response",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [900, 700],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format GPT Response for Frontend\nconst input = $input.first().json;\nconst gptResponse = input.choices?.[0]?.message?.content || 'I apologize, but I encountered an issue generating a response. Please try again.';\n\n// Extract session info from previous nodes\nconst sessionId = $('Process Session Creation').first()?.json?.session_id || $('Process Message').first()?.json?.session_id;\nconst availableTools = $('Process Session Creation').first()?.json?.available_tools || [];\n\n// Determine if this is a session creation or message response\nconst isSessionCreation = $('Process Session Creation').first()?.json?.action === 'create_session';\n\nif (isSessionCreation) {\n  return {\n    status: 'success',\n    session_id: sessionId,\n    message: gptResponse,\n    session_info: {\n      phase: 'discovery',\n      progress: 0,\n      step_info: 'AI Marketing Strategy Coach',\n      tool_recommendation: null,\n      tool_execution: false\n    },\n    available_tools: availableTools\n  };\n} else {\n  // For message responses, analyze the GPT response to determine tool recommendations\n  const responseLower = gptResponse.toLowerCase();\n  let toolRecommendation = null;\n  let phase = 'discovery';\n  let progress = 5;\n  \n  // Simple tool detection based on GPT response content\n  if (responseLower.includes('vision mapper') || responseLower.includes('vision')) {\n    toolRecommendation = 'Vision Mapper';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('smart goal') || responseLower.includes('smart goals')) {\n    toolRecommendation = 'Strategic Smart Goal Builder';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('content strategy') || responseLower.includes('content')) {\n    toolRecommendation = 'Content Strategy';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('conversion') || responseLower.includes('funnel')) {\n    toolRecommendation = 'Conversion Optimizer';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('brand') || responseLower.includes('positioning')) {\n    toolRecommendation = 'Brand Position Audit';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('customer') || responseLower.includes('audience')) {\n    toolRecommendation = 'Customer Clarity Canvas';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('quick solve') || responseLower.includes('quick solution')) {\n    phase = 'quick_solve';\n    progress = 35;\n  }\n  \n  return {\n    status: 'success',\n    session_id: sessionId,\n    message: gptResponse,\n    session_info: {\n      phase: phase,\n      progress: progress,\n      step_info: toolRecommendation ? `${toolRecommendation} - Step 1` : 'AI Marketing Strategy Coach',\n      tool_recommendation: toolRecommendation,\n      tool_execution: toolRecommendation !== null\n    },\n    available_tools: availableTools\n  };\n}"
+      },
+      "id": "format-response",
+      "name": "Format Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 500]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1340, 500]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"error\", \"message\": \"An error occurred processing your request\", \"error\": $json } }}",
+        "options": {}
+      },
+      "id": "error-response",
+      "name": "Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1340, 700]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Action": {
+      "main": [
+        [
+          {
+            "node": "Process Session Creation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Session Creation": {
+      "main": [
+        [
+          {
+            "node": "GPT Welcome Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT Welcome Message": {
+      "main": [
+        [
+          {
+            "node": "Format Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Send Message": {
+      "main": [
+        [
+          {
+            "node": "Process Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Message": {
+      "main": [
+        [
+          {
+            "node": "GPT Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT Response": {
+      "main": [
+        [
+          {
+            "node": "Format Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Response": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2025-01-19T00:00:00.000Z",
+      "updatedAt": "2025-01-19T00:00:00.000Z",
+      "id": "marketing-coach-gpt",
+      "name": "Marketing Coach - GPT Integrated"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2025-01-19T00:00:00.000Z",
+  "versionId": "1"
+}
+

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Supabase Test</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <h1>Supabase Connection Test</h1>
+    <div id="results"></div>
+    
+    <script>
+        // Replace these with your actual values from Supabase dashboard
+        const supabaseUrl = 'https://bhvbmwdsityamxnatrxl.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJodmJtd2RzaXR5YW14bmF0cnhsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc4NDUwMDQsImV4cCI6MjA3MzQyMTAwNH0.cUcDEeLndxu4t25I066prXWVB9DU8ZZMhpWdXr5UDXs';
+        
+        const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+        
+        async function testSupabase() {
+            const results = document.getElementById('results');
+            
+            try {
+                // Test 1: Basic connection
+                results.innerHTML += '<h3>Test 1: Basic Connection</h3>';
+                const { data, error } = await supabase.from('strategy_sessions').select('*').limit(1);
+                
+                if (error) {
+                    results.innerHTML += `<p style="color: red;">❌ Connection failed: ${error.message}</p>`;
+                    results.innerHTML += `<p style="color: orange;">This means your Supabase URL or key is incorrect.</p>`;
+                } else {
+                    results.innerHTML += `<p style="color: green;">✅ Connection successful!</p>`;
+                }
+                
+                // Test 2: Auth test
+                results.innerHTML += '<h3>Test 2: Authentication</h3>';
+                try {
+                    const { data: authData, error: authError } = await supabase.auth.signUp({
+                        email: 'test@example.com',
+                        password: 'testpassword123'
+                    });
+                    
+                    if (authError) {
+                        results.innerHTML += `<p style="color: orange;">⚠️ Auth error: ${authError.message}</p>`;
+                        if (authError.message.includes('Invalid API key')) {
+                            results.innerHTML += `<p style="color: red;">❌ Your API key is invalid!</p>`;
+                        }
+                    } else {
+                        results.innerHTML += `<p style="color: green;">✅ Authentication is working!</p>`;
+                    }
+                } catch (authErr) {
+                    results.innerHTML += `<p style="color: red;">❌ Auth test failed: ${authErr.message}</p>`;
+                }
+                
+            } catch (err) {
+                results.innerHTML += `<p style="color: red;">❌ Connection failed: ${err.message}</p>`;
+                results.innerHTML += `<p style="color: orange;">Please check your Supabase URL and key.</p>`;
+            }
+        }
+        
+        testSupabase();
+    </script>
+</body>
+</html>

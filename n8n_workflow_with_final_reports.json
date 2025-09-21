@@ -1,0 +1,471 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "strategybot",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "931d8a11-6d0d-408a-8930-5a9fe864f9f9",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [-1040, 192],
+      "webhookId": "strategybot"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process incoming session data and detect completion keywords\nconst inputData = $json.body || $json;\nconst currentTime = new Date().toISOString();\n\n// Generate session ID if not provided\nlet sessionId = inputData.session_id;\nif (!sessionId) {\n  sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n}\n\n// Determine if this is a new session\nconst isNewSession = !inputData.session_id;\n\n// Set default values\nconst action = inputData.action || 'send_message';\nconst userId = inputData.user_id || null;\nconst projectId = inputData.project_id || null;\nconst message = inputData.message || '';\nconst metadata = inputData.metadata || {};\n\n// Conversation ender keywords\nconst completionKeywords = [\n  'done', 'finished', 'complete', 'end', 'finish',\n  'that\'s all', 'thank you', 'thanks', 'goodbye',\n  'i\'m done', 'we\'re done', 'conversation over',\n  'generate report', 'create summary', 'final output',\n  'export', 'download', 'save as pdf'\n];\n\n// Check if message contains completion keywords\nconst isCompletionMessage = completionKeywords.some(keyword => \n  message.toLowerCase().includes(keyword.toLowerCase())\n);\n\n// Session data structure\nconst sessionData = {\n  session_id: sessionId,\n  user_id: userId,\n  project_id: projectId,\n  status: isCompletionMessage ? 'completed' : 'active',\n  phase: isNewSession ? 'discovery' : (isCompletionMessage ? 'completed' : 'coaching'),\n  progress: isNewSession ? 0 : (isCompletionMessage ? 100 : 25),\n  created_at: currentTime,\n  updated_at: currentTime\n};\n\n// Return processed data\nreturn {\n  json: {\n    sessionData,\n    inputData: {\n      message,\n      action,\n      session_id: sessionId,\n      user_id: userId,\n      project_id: projectId,\n      metadata,\n      is_new_session: isNewSession,\n      is_completion_message: isCompletionMessage\n    }\n  }\n};"
+      },
+      "id": "64e0c6c0-1c05-44ab-a2e0-07f4f65a00f4",
+      "name": "Process Session & Detect Completion",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-848, 192]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "strategy_sessions"
+      },
+      "id": "eed93b22-b0ba-482d-ad64-bb5e2407ea7a",
+      "name": "Check Session Exists",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [-656, 192],
+      "credentials": {
+        "supabaseApi": {
+          "id": "SYw72tMXhwGq10Ib",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "session-exists",
+              "leftValue": "={{ $json.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "56c6597c-5273-4830-b2c3-cedcd65245e9",
+      "name": "Session Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [-464, 192]
+    },
+    {
+      "parameters": {
+        "tableId": "strategy_sessions"
+      },
+      "id": "c882dd3d-4f85-4136-a6fd-9249baa6b746",
+      "name": "Create Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [-240, -32],
+      "credentials": {
+        "supabaseApi": {
+          "id": "SYw72tMXhwGq10Ib",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "strategy_messages"
+      },
+      "id": "get-conversation-history",
+      "name": "Get Conversation History",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [-240, 192],
+      "credentials": {
+        "supabaseApi": {
+          "id": "SYw72tMXhwGq10Ib",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build conversation context for AI\nconst sessionData = $('Process Session & Detect Completion').first().json.sessionData;\nconst inputData = $('Process Session & Detect Completion').first().json.inputData;\nconst conversationHistory = $('Get Conversation History').first().json || [];\n\n// Build conversation context\nlet conversationContext = '';\nif (conversationHistory.length > 0) {\n  conversationContext = conversationHistory.map(msg => {\n    const role = msg.role === 'user' ? 'User' : 'AI Assistant';\n    return `${role}: ${msg.content}`;\n  }).join('\\n\\n');\n}\n\n// Determine if this is a completion request\nconst isCompletion = inputData.is_completion_message;\n\n// Build system prompt based on completion status\nlet systemPrompt = '';\nif (isCompletion) {\n  systemPrompt = `You are a marketing strategy expert. The user has indicated they want to complete this conversation and generate a final report.\n\nBased on the conversation history below, create a comprehensive final marketing strategy report that includes:\n\n1. **Executive Summary** - Key insights and recommendations\n2. **Problem Analysis** - Main challenges identified\n3. **Strategy Recommendations** - Specific actionable strategies\n4. **Implementation Plan** - Step-by-step action items\n5. **Success Metrics** - How to measure progress\n6. **Next Steps** - Immediate actions to take\n\nFormat the response as a professional report with clear sections and actionable insights.\n\nConversation History:\n${conversationContext}\n\nUser's final message: ${inputData.message}`;\n} else {\n  systemPrompt = `You are a marketing strategy expert. Continue the conversation based on the context below.\n\nConversation History:\n${conversationContext}\n\nUser's current message: ${inputData.message}`;\n}\n\nreturn {\n  json: {\n    sessionData,\n    inputData,\n    conversationContext,\n    systemPrompt,\n    isCompletion,\n    messageCount: conversationHistory.length\n  }\n};"
+      },
+      "id": "build-context",
+      "name": "Build AI Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-32, 192]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "={{ $json.systemPrompt }}"
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.inputData.message }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 2000
+        }
+      },
+      "id": "openai-chat",
+      "name": "OpenAI Chat",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [176, 192],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "tableId": "strategy_messages"
+      },
+      "id": "save-user-message",
+      "name": "Save User Message",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [384, 192],
+      "credentials": {
+        "supabaseApi": {
+          "id": "SYw72tMXhwGq10Ib",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "tableId": "strategy_messages"
+      },
+      "id": "save-ai-response",
+      "name": "Save AI Response",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [592, 192],
+      "credentials": {
+        "supabaseApi": {
+          "id": "SYw72tMXhwGq10Ib",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "strategy_sessions"
+      },
+      "id": "3fef7a24-534d-4213-87e4-fd2aa73aa799",
+      "name": "Update Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [800, 192],
+      "credentials": {
+        "supabaseApi": {
+          "id": "SYw72tMXhwGq10Ib",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "is-completion",
+              "leftValue": "={{ $('Build AI Context').first().json.isCompletion }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equal"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-completion",
+      "name": "Is Completion?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1008, 192]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Generate final report content\nconst aiResponse = $('OpenAI Chat').first().json.choices[0].message.content;\nconst sessionData = $('Process Session & Detect Completion').first().json.sessionData;\nconst conversationHistory = $('Get Conversation History').first().json || [];\n\n// Create comprehensive final report\nconst finalReport = {\n  session_id: sessionData.session_id,\n  user_id: sessionData.user_id,\n  project_id: sessionData.project_id,\n  report_type: 'final_strategy',\n  title: 'Marketing Strategy Final Report',\n  content: aiResponse,\n  summary: {\n    total_messages: conversationHistory.length + 2, // +2 for user message and AI response\n    conversation_duration: 'Session completed',\n    key_insights: 'See full report content',\n    recommendations: 'See full report content'\n  },\n  metadata: {\n    generated_at: new Date().toISOString(),\n    tool_used: 'Marketing Strategy Coach',\n    completion_method: 'user_requested',\n    report_format: 'text'\n  },\n  created_at: new Date().toISOString()\n};\n\nreturn {\n  json: finalReport\n};"
+      },
+      "id": "generate-final-report",
+      "name": "Generate Final Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1216, 192]
+    },
+    {
+      "parameters": {
+        "tableId": "session_exports"
+      },
+      "id": "save-final-report",
+      "name": "Save Final Report",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1424, 192],
+      "credentials": {
+        "supabaseApi": {
+          "id": "SYw72tMXhwGq10Ib",
+          "name": "Supabase account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare final response\nconst sessionData = $('Process Session & Detect Completion').first().json.sessionData;\nconst aiResponse = $('OpenAI Chat').first().json.choices[0].message.content;\nconst isCompletion = $('Build AI Context').first().json.isCompletion;\nconst finalReport = $('Generate Final Report').first().json;\n\n// Build response\nconst response = {\n  success: true,\n  message: aiResponse,\n  session_id: sessionData.session_id,\n  session_info: {\n    phase: sessionData.phase,\n    progress: sessionData.progress,\n    status: sessionData.status,\n    step_info: isCompletion ? 'Final report generated' : 'Conversation ongoing'\n  },\n  is_completion: isCompletion,\n  export_available: isCompletion,\n  export_info: isCompletion ? {\n    report_id: finalReport.session_id,\n    report_type: finalReport.report_type,\n    download_url: `/api/exports/${finalReport.session_id}`,\n    generated_at: finalReport.created_at\n  } : null\n};\n\nreturn {\n  json: response\n};"
+      },
+      "id": "prepare-response",
+      "name": "Prepare Final Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1632, 192]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}"
+      },
+      "id": "respond-to-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1840, 192]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Process Session & Detect Completion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Session & Detect Completion": {
+      "main": [
+        [
+          {
+            "node": "Check Session Exists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Session Exists": {
+      "main": [
+        [
+          {
+            "node": "Session Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Session Exists?": {
+      "main": [
+        [
+          {
+            "node": "Get Conversation History",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Session": {
+      "main": [
+        [
+          {
+            "node": "Get Conversation History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Conversation History": {
+      "main": [
+        [
+          {
+            "node": "Build AI Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build AI Context": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat": {
+      "main": [
+        [
+          {
+            "node": "Save User Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save User Message": {
+      "main": [
+        [
+          {
+            "node": "Save AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save AI Response": {
+      "main": [
+        [
+          {
+            "node": "Update Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Session": {
+      "main": [
+        [
+          {
+            "node": "Is Completion?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Completion?": {
+      "main": [
+        [
+          {
+            "node": "Generate Final Report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Final Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Final Report": {
+      "main": [
+        [
+          {
+            "node": "Save Final Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Final Report": {
+      "main": [
+        [
+          {
+            "node": "Prepare Final Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Final Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2024-01-20T10:00:00.000Z",
+  "versionId": "1"
+}

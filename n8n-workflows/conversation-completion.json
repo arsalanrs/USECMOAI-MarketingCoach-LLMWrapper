@@ -1,0 +1,279 @@
+{
+  "name": "Conversation Completion Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "conversation-complete",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "webhookId": "conversation-complete"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "completion-check",
+              "leftValue": "={{ $json.shouldComplete }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equal"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "completion-check",
+      "name": "Check Completion",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an AI marketing strategy expert. Analyze the conversation and determine if it's complete based on these criteria:\n\n1. All key strategy questions have been answered\n2. A comprehensive marketing plan has been developed\n3. The user has received actionable recommendations\n4. The conversation has reached a natural conclusion\n\nRespond with JSON: {\"shouldComplete\": true/false, \"reason\": \"explanation\"}"
+            },
+            {
+              "role": "user",
+              "content": "Conversation:\n{{ $json.messages }}\n\nSession Data:\n{{ $json.sessionData }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.3,
+          "maxTokens": 500
+        }
+      },
+      "id": "ai-completion-check",
+      "name": "AI Completion Check",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [680, 200]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an AI marketing strategy expert. Create a comprehensive summary of the marketing strategy conversation.\n\nGenerate a JSON response with:\n- title: Brief title for the strategy\n- overview: 2-3 sentence summary\n- keyInsights: Array of 3-5 key insights\n- nextSteps: Array of 3-5 actionable next steps\n- completionDate: Current date\n\nBe concise but comprehensive."
+            },
+            {
+              "role": "user",
+              "content": "Conversation Messages:\n{{ $json.messages }}\n\nSession Data:\n{{ $json.sessionData }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.4,
+          "maxTokens": 1000
+        }
+      },
+      "id": "generate-summary",
+      "name": "Generate Summary",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [900, 200]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an AI marketing strategy expert. Create a comprehensive final output document for the marketing strategy.\n\nGenerate a JSON response with:\n- reportTitle: Professional title for the report\n- executiveSummary: 3-4 paragraph executive summary\n- recommendations: Array of detailed recommendations with title and detail\n- dataAnalysis: Analysis of any data points discussed\n- conclusion: Concluding remarks and next steps\n- generatedDate: Current date\n\nMake it professional and actionable."
+            },
+            {
+              "role": "user",
+              "content": "Conversation Messages:\n{{ $json.messages }}\n\nSession Data:\n{{ $json.sessionData }}\n\nSummary:\n{{ $json.summary }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.4,
+          "maxTokens": 2000
+        }
+      },
+      "id": "generate-final-output",
+      "name": "Generate Final Output",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [1120, 200]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.supabaseUrl }}/rest/v1/strategy_sessions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $json.supabaseAnonKey }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $json.supabaseAnonKey }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendQuery": false,
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "id",
+              "value": "={{ $json.sessionId }}"
+            }
+          ]
+        },
+        "options": {
+          "bodyContentType": "json"
+        },
+        "jsonBody": "={\n  \"is_completed\": true,\n  \"completion_summary\": {{ $json.summary }},\n  \"final_output\": {{ $json.finalOutput }},\n  \"progress_percentage\": 100\n}"
+      },
+      "id": "update-session",
+      "name": "Update Session",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": true,\n  \"completed\": true,\n  \"summary\": {{ $json.summary }},\n  \"finalOutput\": {{ $json.finalOutput }},\n  \"message\": \"Conversation completed successfully\"\n}"
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1560, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": false,\n  \"completed\": false,\n  \"message\": \"Conversation not yet complete\"\n}"
+      },
+      "id": "not-complete-response",
+      "name": "Not Complete Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [680, 400]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check Completion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Completion": {
+      "main": [
+        [
+          {
+            "node": "AI Completion Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not Complete Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Completion Check": {
+      "main": [
+        [
+          {
+            "node": "Generate Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Summary": {
+      "main": [
+        [
+          {
+            "node": "Generate Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Final Output": {
+      "main": [
+        [
+          {
+            "node": "Update Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Session": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 1,
+  "updatedAt": "2024-01-15T10:00:00.000Z",
+  "versionId": "1"
+}

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Registration</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <h1>Test Registration</h1>
+    <div id="status">Ready to test...</div>
+    <button onclick="testRegistration()">Test Registration</button>
+    <div id="result"></div>
+
+    <script>
+        const supabaseUrl = 'https://qqlzfiskzjmehtmlkjnt.supabase.co';
+        const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxbHpmaXNremptZWh0bWxram50Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTgyNzg4NDUsImV4cCI6MjA3Mzg1NDg0NX0.xIWWCvTmpaG3e2r6vp0HfatwPF3h8l4D1hSnreBaMeE';
+
+        const supabase = window.supabase.createClient(supabaseUrl, supabaseAnonKey);
+
+        async function testRegistration() {
+            const statusDiv = document.getElementById('status');
+            const resultDiv = document.getElementById('result');
+            
+            statusDiv.textContent = 'Testing registration...';
+            resultDiv.innerHTML = '';
+
+            try {
+                const testEmail = `testuser${Date.now()}@gmail.com`;
+                const testPassword = 'testpassword123';
+                const testName = 'Test User';
+
+                console.log('🔐 Starting registration for:', testEmail);
+
+                const { data, error } = await supabase.auth.signUp({
+                    email: testEmail,
+                    password: testPassword,
+                    options: {
+                        data: {
+                            name: testName
+                        }
+                    }
+                });
+
+                console.log('🔐 Auth signup result:', { data, error });
+
+                if (error) {
+                    statusDiv.textContent = 'Registration failed';
+                    resultDiv.innerHTML = `<p style="color: red;">Error: ${error.message}</p>`;
+                } else if (data.user) {
+                    statusDiv.textContent = 'Registration successful!';
+                    resultDiv.innerHTML = `
+                        <p style="color: green;">✅ Registration successful!</p>
+                        <p>User ID: ${data.user.id}</p>
+                        <p>Email: ${data.user.email}</p>
+                        <p>Email confirmed: ${data.user.email_confirmed_at || 'No'}</p>
+                        <p>Confirmation sent at: ${data.user.confirmation_sent_at || 'No'}</p>
+                        <p>Needs verification: ${!data.user.email_confirmed_at ? 'Yes' : 'No'}</p>
+                    `;
+                } else {
+                    statusDiv.textContent = 'Registration failed - no user data';
+                    resultDiv.innerHTML = `<p style="color: red;">No user data returned</p>`;
+                }
+            } catch (err) {
+                statusDiv.textContent = 'Registration error';
+                resultDiv.innerHTML = `<p style="color: red;">Error: ${err.message}</p>`;
+                console.error('Registration error:', err);
+            }
+        }
+
+        // Test connection on page load
+        window.addEventListener('load', async () => {
+            try {
+                const { data, error } = await supabase.from('users').select('*').limit(1);
+                if (error) {
+                    console.log('Connection test error:', error);
+                } else {
+                    console.log('✅ Supabase connection working');
+                }
+            } catch (err) {
+                console.log('Connection test error:', err);
+            }
+        });
+    </script>
+</body>
+</html>

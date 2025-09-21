@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Basic App Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+        button {
+            background: #0d9488;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #0f766e; }
+        pre { background: #f8f8f8; padding: 10px; border-radius: 4px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🔧 USECMO.AI App Diagnostic Tool</h1>
+    
+    <div class="test-section">
+        <h2>1. Server Connection Test</h2>
+        <button onclick="testServer()">Test Server Connection</button>
+        <div id="server-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. Supabase Connection Test</h2>
+        <button onclick="testSupabase()">Test Supabase Connection</button>
+        <div id="supabase-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Environment Variables Test</h2>
+        <button onclick="testEnvVars()">Check Environment Variables</button>
+        <div id="env-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Local Storage Test</h2>
+        <button onclick="testLocalStorage()">Test Local Storage</button>
+        <div id="storage-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>5. Quick Fixes</h2>
+        <button onclick="clearCache()">Clear All Cache</button>
+        <button onclick="clearLocalStorage()">Clear Local Storage</button>
+        <button onclick="reloadApp()">Reload App</button>
+        <div id="fix-result"></div>
+    </div>
+
+    <script>
+        async function testServer() {
+            const result = document.getElementById('server-result');
+            result.innerHTML = '<div class="info">Testing server connection...</div>';
+            
+            try {
+                const response = await fetch('http://localhost:3000/');
+                if (response.ok) {
+                    result.innerHTML = '<div class="success">✅ Server is responding correctly</div>';
+                } else {
+                    result.innerHTML = `<div class="error">❌ Server returned status: ${response.status}</div>`;
+                }
+            } catch (error) {
+                result.innerHTML = `<div class="error">❌ Server connection failed: ${error.message}</div>`;
+            }
+        }
+
+        async function testSupabase() {
+            const result = document.getElementById('supabase-result');
+            result.innerHTML = '<div class="info">Testing Supabase connection...</div>';
+            
+            try {
+                // Test the Supabase URL from your environment
+                const supabaseUrl = 'https://weyqmsplesgbqsldkpjd.supabase.co';
+                const response = await fetch(`${supabaseUrl}/rest/v1/`, {
+                    headers: {
+                        'apikey': 'your-anon-key-here'
+                    }
+                });
+                
+                if (response.ok) {
+                    result.innerHTML = '<div class="success">✅ Supabase connection successful</div>';
+                } else {
+                    result.innerHTML = `<div class="error">❌ Supabase returned status: ${response.status}</div>`;
+                }
+            } catch (error) {
+                result.innerHTML = `<div class="error">❌ Supabase connection failed: ${error.message}</div>`;
+            }
+        }
+
+        function testEnvVars() {
+            const result = document.getElementById('env-result');
+            
+            // Check if we can access environment variables (this won't work in browser, but we can check localStorage)
+            const envCheck = {
+                'VITE_SUPABASE_URL': localStorage.getItem('VITE_SUPABASE_URL') || 'Not found',
+                'VITE_SUPABASE_ANON_KEY': localStorage.getItem('VITE_SUPABASE_ANON_KEY') ? 'Present' : 'Not found'
+            };
+            
+            result.innerHTML = `
+                <div class="info">Environment Variables Check:</div>
+                <pre>${JSON.stringify(envCheck, null, 2)}</pre>
+            `;
+        }
+
+        function testLocalStorage() {
+            const result = document.getElementById('storage-result');
+            
+            const storageData = {
+                'strategybot_cache_strategy_tools': localStorage.getItem('strategybot_cache_strategy_tools') ? 'Present' : 'Not found',
+                'supabase.auth.token': localStorage.getItem('supabase.auth.token') ? 'Present' : 'Not found'
+            };
+            
+            result.innerHTML = `
+                <div class="info">Local Storage Check:</div>
+                <pre>${JSON.stringify(storageData, null, 2)}</pre>
+            `;
+        }
+
+        function clearCache() {
+            const result = document.getElementById('fix-result');
+            result.innerHTML = '<div class="info">Clearing browser cache...</div>';
+            
+            // Clear cache by reloading with cache-busting
+            window.location.reload(true);
+        }
+
+        function clearLocalStorage() {
+            const result = document.getElementById('fix-result');
+            localStorage.clear();
+            result.innerHTML = '<div class="success">✅ Local storage cleared</div>';
+        }
+
+        function reloadApp() {
+            window.location.href = 'http://localhost:3000/';
+        }
+
+        // Auto-run basic tests on load
+        window.onload = function() {
+            testServer();
+            testLocalStorage();
+        };
+    </script>
+</body>
+</html>

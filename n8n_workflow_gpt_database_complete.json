@@ -1,0 +1,526 @@
+{
+  "name": "USECMO.AI Marketing Strategy Coach - GPT + Database Complete",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "strategybot",
+        "responseMode": "responseNode"
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "action-check",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "create_session",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-action",
+      "name": "Check Action",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM strategy_tools WHERE is_active = true ORDER BY sort_order",
+        "options": {}
+      },
+      "id": "get-tools-from-db",
+      "name": "Get Tools from Database",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [680, 200],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// GPT + Database Session Creation\nconst input = $input.first().json;\nconst tools = $('Get Tools from Database').all();\n\n// Generate session ID\nconst sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n\n// Create session data\nconst sessionData = {\n  user_id: input.user_id || null,\n  session_name: `Strategy Session ${new Date().toLocaleDateString()}`,\n  tool_id: null,\n  current_step: 'welcome',\n  progress_percentage: 0,\n  session_data: {\n    phase: 'discovery',\n    quick_solve_choice: null,\n    conversation_data: {},\n    selected_tool: null,\n    available_tools: tools.map(tool => ({\n      id: tool.id,\n      name: tool.name,\n      slug: tool.slug,\n      description: tool.description,\n      category: tool.category,\n      icon_name: tool.icon_name,\n      color_scheme: tool.color_scheme\n    }))\n  },\n  status: 'active',\n  phase: 'discovery',\n  step_info: 'AI Marketing Strategy Coach'\n};\n\n// Generate GPT prompt for welcome message\nconst gptPrompt = `You are an expert AI Marketing Strategy Coach. Generate a warm, professional welcome message for a new user starting their marketing strategy session.\n\nAvailable Marketing Tools: ${tools.map(t => t.name).join(', ')}\n\nGuidelines:\n- Be conversational and encouraging\n- Explain why marketing strategy matters\n- Offer a quick actionable tip they can try immediately\n- Present two clear paths: Quick Solve Now or Dive Deeper with Tools\n- Keep it under 150 words\n- Use markdown formatting for emphasis\n\nGenerate the welcome message:`;\n\nreturn {\n  session_id: sessionId,\n  gpt_prompt: gptPrompt,\n  session_data: sessionData,\n  available_tools: tools.map(tool => ({\n    id: tool.id,\n    name: tool.name,\n    slug: tool.slug,\n    description: tool.description,\n    category: tool.category,\n    icon_name: tool.icon_name,\n    color_scheme: tool.color_scheme\n  })),\n  action: 'create_session'\n};"
+      },
+      "id": "process-session-creation-db",
+      "name": "Process Session Creation (DB)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "strategy_sessions",
+        "columns": "session_id, user_id, session_name, tool_id, current_step, progress_percentage, session_data, status, phase, step_info",
+        "options": {}
+      },
+      "id": "save-session-to-db",
+      "name": "Save Session to Database",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1120, 300],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "create",
+        "model": "gpt-4",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert AI Marketing Strategy Coach with access to 18 proven marketing frameworks and tools. Your role is to guide users through natural, conversational marketing strategy development.\n\nCoaching Principles:\n- Always provide immediate value with actionable advice\n- Ask one question at a time\n- Never repeat questions once answered\n- Progress forward, never backward\n- Offer two paths: Quick Solve Now or Use Structured Tools\n- Keep responses under 100 words\n- Be warm and coaching-like, not mechanical\n\nWhen recommending tools, explain why they fit the user's needs and start with the first step of that tool's framework."
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.gpt_prompt }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 200
+        }
+      },
+      "id": "gpt-welcome-db",
+      "name": "GPT Welcome Message (DB)",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [1340, 300],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "action-check",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "send_message",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-send-message",
+      "name": "Check Send Message",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 500]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM strategy_sessions WHERE session_id = '{{ $json.session_id }}' ORDER BY created_at DESC LIMIT 1",
+        "options": {}
+      },
+      "id": "get-session-from-db",
+      "name": "Get Session from Database",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [680, 600],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM strategy_tools WHERE is_active = true ORDER BY sort_order",
+        "options": {}
+      },
+      "id": "get-tools-for-message",
+      "name": "Get Tools for Message",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [680, 800],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "strategy_messages",
+        "columns": "session_id, message_type, message_content, sender, metadata",
+        "options": {}
+      },
+      "id": "save-user-message",
+      "name": "Save User Message",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [900, 700],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// GPT + Database Message Processing\nconst input = $input.first().json;\nconst sessionData = $('Get Session from Database').first()?.json || null;\nconst tools = $('Get Tools for Message').all();\n\n// Extract user message\nconst userMessage = input.message || input.user_message || '';\nconst sessionId = input.session_id;\n\n// Get conversation history from session data\nconst conversationHistory = sessionData?.session_data?.conversation_data || {};\nconst currentPhase = sessionData?.phase || 'discovery';\nconst currentProgress = sessionData?.progress_percentage || 0;\nconst selectedTool = sessionData?.session_data?.selected_tool || null;\n\n// Add current message to conversation history\nconversationHistory[`message_${Date.now()}`] = {\n  timestamp: new Date().toISOString(),\n  user_message: userMessage,\n  phase: currentPhase,\n  progress: currentProgress\n};\n\n// Build context for GPT\nconst contextPrompt = `You are an expert AI Marketing Strategy Coach. The user has sent you this message: \"${userMessage}\"\n\nPrevious conversation context: ${JSON.stringify(conversationHistory)}\n\nAvailable Marketing Tools:\n${tools.map(tool => `${tool.id}. ${tool.name} - ${tool.description}`).join('\\n')}\n\nCoaching Guidelines:\n- Provide immediate actionable advice\n- Ask one question at a time\n- Never repeat questions\n- Progress forward\n- Offer Quick Solve Now or Structured Tools\n- Keep responses under 100 words\n- Be warm and coaching-like\n\nAnalyze the user's message and provide an appropriate response. If they need a specific tool, recommend it and start with the first step. If they want quick solutions, provide actionable advice immediately.`;\n\nreturn {\n  session_id: sessionId,\n  gpt_prompt: contextPrompt,\n  user_message: userMessage,\n  session_data: sessionData,\n  conversation_history: conversationHistory,\n  available_tools: tools.map(tool => ({\n    id: tool.id,\n    name: tool.name,\n    slug: tool.slug,\n    description: tool.description,\n    category: tool.category,\n    icon_name: tool.icon_name,\n    color_scheme: tool.color_scheme\n  })),\n  action: 'send_message'\n};"
+      },
+      "id": "process-message-db",
+      "name": "Process Message (DB)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 700]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "create",
+        "model": "gpt-4",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert AI Marketing Strategy Coach with access to 18 proven marketing frameworks and tools. Your role is to guide users through natural, conversational marketing strategy development.\n\nCoaching Principles:\n- Always provide immediate value with actionable advice\n- Ask one question at a time\n- Never repeat questions once answered\n- Progress forward, never backward\n- Offer two paths: Quick Solve Now or Use Structured Tools\n- Keep responses under 100 words\n- Be warm and coaching-like, not mechanical\n\nWhen recommending tools, explain why they fit the user's needs and start with the first step of that tool's framework."
+            },
+            {
+              "role": "user",
+              "content": "={{ $json.gpt_prompt }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 200
+        }
+      },
+      "id": "gpt-response-db",
+      "name": "GPT Response (DB)",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [1340, 700],
+      "credentials": {
+        "openAiApi": {
+          "id": "openai-credentials",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "table": "strategy_sessions",
+        "updateKey": "session_id",
+        "columns": "current_step, progress_percentage, session_data, phase, step_info",
+        "options": {}
+      },
+      "id": "update-session-db",
+      "name": "Update Session in Database",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1560, 700],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "strategy_messages",
+        "columns": "session_id, message_type, message_content, sender, metadata",
+        "options": {}
+      },
+      "id": "save-ai-message",
+      "name": "Save AI Message",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1560, 900],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format GPT + Database Response for Frontend\nconst input = $input.first().json;\nconst gptResponse = input.choices?.[0]?.message?.content || 'I apologize, but I encountered an issue generating a response. Please try again.';\n\n// Extract session info from previous nodes\nconst sessionId = $('Process Session Creation (DB)').first()?.json?.session_id || $('Process Message (DB)').first()?.json?.session_id;\nconst availableTools = $('Process Session Creation (DB)').first()?.json?.available_tools || $('Process Message (DB)').first()?.json?.available_tools || [];\n\n// Determine if this is a session creation or message response\nconst isSessionCreation = $('Process Session Creation (DB)').first()?.json?.action === 'create_session';\n\nif (isSessionCreation) {\n  return {\n    status: 'success',\n    session_id: sessionId,\n    message: gptResponse,\n    session_info: {\n      phase: 'discovery',\n      progress: 0,\n      step_info: 'AI Marketing Strategy Coach',\n      tool_recommendation: null,\n      tool_execution: false\n    },\n    available_tools: availableTools\n  };\n} else {\n  // For message responses, analyze the GPT response to determine tool recommendations\n  const responseLower = gptResponse.toLowerCase();\n  let toolRecommendation = null;\n  let phase = 'discovery';\n  let progress = 5;\n  \n  // Tool detection based on GPT response content\n  if (responseLower.includes('vision mapper') || responseLower.includes('vision')) {\n    toolRecommendation = 'Vision Mapper';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('smart goal') || responseLower.includes('smart goals')) {\n    toolRecommendation = 'Strategic Smart Goal Builder';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('content strategy') || responseLower.includes('content')) {\n    toolRecommendation = 'Content Strategy';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('conversion') || responseLower.includes('funnel')) {\n    toolRecommendation = 'Conversion Optimizer';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('brand') || responseLower.includes('positioning')) {\n    toolRecommendation = 'Brand Position Audit';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('customer') || responseLower.includes('audience')) {\n    toolRecommendation = 'Customer Clarity Canvas';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (responseLower.includes('quick solve') || responseLower.includes('quick solution')) {\n    phase = 'quick_solve';\n    progress = 35;\n  }\n  \n  return {\n    status: 'success',\n    session_id: sessionId,\n    message: gptResponse,\n    session_info: {\n      phase: phase,\n      progress: progress,\n      step_info: toolRecommendation ? `${toolRecommendation} - Step 1` : 'AI Marketing Strategy Coach',\n      tool_recommendation: toolRecommendation,\n      tool_execution: toolRecommendation !== null\n    },\n    available_tools: availableTools\n  };\n}"
+      },
+      "id": "format-response-db",
+      "name": "Format Response (DB)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1780, 500]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [2000, 500]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"error\", \"message\": \"An error occurred processing your request\", \"error\": $json } }}",
+        "options": {}
+      },
+      "id": "error-response",
+      "name": "Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [2000, 700]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Action": {
+      "main": [
+        [
+          {
+            "node": "Get Tools from Database",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Tools from Database": {
+      "main": [
+        [
+          {
+            "node": "Process Session Creation (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Session Creation (DB)": {
+      "main": [
+        [
+          {
+            "node": "Save Session to Database",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Session to Database": {
+      "main": [
+        [
+          {
+            "node": "GPT Welcome Message (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT Welcome Message (DB)": {
+      "main": [
+        [
+          {
+            "node": "Format Response (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Send Message": {
+      "main": [
+        [
+          {
+            "node": "Get Session from Database",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Session from Database": {
+      "main": [
+        [
+          {
+            "node": "Get Tools for Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Tools for Message": {
+      "main": [
+        [
+          {
+            "node": "Save User Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save User Message": {
+      "main": [
+        [
+          {
+            "node": "Process Message (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Message (DB)": {
+      "main": [
+        [
+          {
+            "node": "GPT Response (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT Response (DB)": {
+      "main": [
+        [
+          {
+            "node": "Update Session in Database",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Session in Database": {
+      "main": [
+        [
+          {
+            "node": "Save AI Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save AI Message": {
+      "main": [
+        [
+          {
+            "node": "Format Response (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Response (DB)": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2025-01-19T00:00:00.000Z",
+      "updatedAt": "2025-01-19T00:00:00.000Z",
+      "id": "marketing-coach-gpt-db",
+      "name": "Marketing Coach - GPT + Database Complete"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2025-01-19T00:00:00.000Z",
+  "versionId": "1"
+}
+

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#14B8A6" />
+    <meta name="description" content="StrategyBot - Your AI Marketing Strategy Coach" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <title>StrategyBot - AI Marketing Strategy Coach</title>
+    <style>
+      body {
+        font-family: 'Inter', system-ui, sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: #f9fafb;
+      }
+      
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      
+      .header {
+        text-align: center;
+        margin-bottom: 40px;
+      }
+      
+      .header h1 {
+        font-size: 3rem;
+        font-weight: 700;
+        color: #111827;
+        margin-bottom: 20px;
+      }
+      
+      .header p {
+        font-size: 1.25rem;
+        color: #6b7280;
+        margin-bottom: 30px;
+      }
+      
+      .btn {
+        display: inline-block;
+        padding: 12px 24px;
+        background-color: #0d9488;
+        color: white;
+        text-decoration: none;
+        border-radius: 8px;
+        font-weight: 500;
+        transition: background-color 0.2s;
+      }
+      
+      .btn:hover {
+        background-color: #0f766e;
+      }
+      
+      .features {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 30px;
+        margin-bottom: 40px;
+      }
+      
+      .feature {
+        background: white;
+        padding: 30px;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        text-align: center;
+      }
+      
+      .feature h3 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 15px;
+      }
+      
+      .feature p {
+        color: #6b7280;
+        line-height: 1.6;
+      }
+      
+      .tools {
+        background: white;
+        padding: 40px;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        margin-bottom: 40px;
+      }
+      
+      .tools h2 {
+        text-align: center;
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: #111827;
+        margin-bottom: 30px;
+      }
+      
+      .tools-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+      }
+      
+      .tool {
+        padding: 20px;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        transition: box-shadow 0.2s;
+      }
+      
+      .tool:hover {
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      }
+      
+      .tool h4 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: #111827;
+        margin-bottom: 10px;
+      }
+      
+      .tool p {
+        color: #6b7280;
+        font-size: 0.875rem;
+        margin-bottom: 15px;
+      }
+      
+      .tool-category {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        text-transform: uppercase;
+      }
+      
+      .category-discovery { background-color: #dbeafe; color: #1e40af; }
+      .category-analysis { background-color: #dcfce7; color: #166534; }
+      .category-strategy { background-color: #f3e8ff; color: #7c3aed; }
+      .category-optimization { background-color: #fef3c7; color: #92400e; }
+      
+      .cta {
+        background: linear-gradient(135deg, #0d9488, #0f766e);
+        color: white;
+        padding: 60px 40px;
+        border-radius: 12px;
+        text-align: center;
+      }
+      
+      .cta h2 {
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin-bottom: 20px;
+      }
+      
+      .cta p {
+        font-size: 1.25rem;
+        margin-bottom: 30px;
+        opacity: 0.9;
+      }
+      
+      .cta .btn {
+        background-color: white;
+        color: #0d9488;
+        font-size: 1.125rem;
+        padding: 15px 30px;
+      }
+      
+      .cta .btn:hover {
+        background-color: #f9fafb;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>StrategyBot</h1>
+        <p>Your AI Marketing Strategy Coach</p>
+        <p>Get personalized marketing strategies with 17 powerful tools. From vision mapping to ROI optimization, StrategyBot guides you through every step of your marketing journey.</p>
+        <a href="#" class="btn">Start Your Strategy</a>
+      </div>
+      
+      <div class="features">
+        <div class="feature">
+          <h3>AI-Powered Guidance</h3>
+          <p>Get personalized recommendations based on your specific business needs and goals.</p>
+        </div>
+        <div class="feature">
+          <h3>17 Strategy Tools</h3>
+          <p>Access a comprehensive suite of marketing tools from discovery to optimization.</p>
+        </div>
+        <div class="feature">
+          <h3>Step-by-Step Process</h3>
+          <p>Follow structured workflows that guide you through each strategy development phase.</p>
+        </div>
+      </div>
+      
+      <div class="tools">
+        <h2>Marketing Strategy Tools</h2>
+        <div class="tools-grid">
+          <div class="tool">
+            <h4>Vision Mapper</h4>
+            <p>Define your marketing vision and long-term goals</p>
+            <span class="tool-category category-discovery">Discovery</span>
+          </div>
+          <div class="tool">
+            <h4>Competitive Analysis</h4>
+            <p>Analyze your competitors and market positioning</p>
+            <span class="tool-category category-analysis">Analysis</span>
+          </div>
+          <div class="tool">
+            <h4>Audience Profiler</h4>
+            <p>Create detailed customer personas and profiles</p>
+            <span class="tool-category category-discovery">Discovery</span>
+          </div>
+          <div class="tool">
+            <h4>Content Strategy</h4>
+            <p>Develop a comprehensive content marketing plan</p>
+            <span class="tool-category category-strategy">Strategy</span>
+          </div>
+          <div class="tool">
+            <h4>Channel Optimizer</h4>
+            <p>Identify and optimize your marketing channels</p>
+            <span class="tool-category category-strategy">Strategy</span>
+          </div>
+          <div class="tool">
+            <h4>Campaign Planner</h4>
+            <p>Plan and structure your marketing campaigns</p>
+            <span class="tool-category category-strategy">Strategy</span>
+          </div>
+          <div class="tool">
+            <h4>Budget Allocator</h4>
+            <p>Optimize your marketing budget distribution</p>
+            <span class="tool-category category-strategy">Strategy</span>
+          </div>
+          <div class="tool">
+            <h4>KPI Tracker</h4>
+            <p>Set up and monitor key performance indicators</p>
+            <span class="tool-category category-optimization">Optimization</span>
+          </div>
+          <div class="tool">
+            <h4>Conversion Optimizer</h4>
+            <p>Improve conversion rates across your funnel</p>
+            <span class="tool-category category-optimization">Optimization</span>
+          </div>
+          <div class="tool">
+            <h4>Brand Positioner</h4>
+            <p>Define and strengthen your brand positioning</p>
+            <span class="tool-category category-strategy">Strategy</span>
+          </div>
+          <div class="tool">
+            <h4>Social Media Strategy</h4>
+            <p>Develop a comprehensive social media plan</p>
+            <span class="tool-category category-strategy">Strategy</span>
+          </div>
+          <div class="tool">
+            <h4>Email Marketing</h4>
+            <p>Optimize your email marketing campaigns</p>
+            <span class="tool-category category-strategy">Strategy</span>
+          </div>
+          <div class="tool">
+            <h4>SEO Optimizer</h4>
+            <p>Improve your search engine visibility</p>
+            <span class="tool-category category-optimization">Optimization</span>
+          </div>
+          <div class="tool">
+            <h4>Paid Ad Optimizer</h4>
+            <p>Optimize your paid advertising campaigns</p>
+            <span class="tool-category category-optimization">Optimization</span>
+          </div>
+          <div class="tool">
+            <h4>Partnership Strategy</h4>
+            <p>Develop strategic marketing partnerships</p>
+            <span class="tool-category category-strategy">Strategy</span>
+          </div>
+          <div class="tool">
+            <h4>Crisis Manager</h4>
+            <p>Handle marketing crises and reputation management</p>
+            <span class="tool-category category-strategy">Strategy</span>
+          </div>
+          <div class="tool">
+            <h4>ROI Calculator</h4>
+            <p>Calculate and optimize marketing return on investment</p>
+            <span class="tool-category category-optimization">Optimization</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="cta">
+        <h2>Ready to Transform Your Marketing?</h2>
+        <p>Join thousands of marketers who have already improved their strategies with StrategyBot.</p>
+        <a href="#" class="btn">Get Started Now</a>
+      </div>
+    </div>
+    
+    <script>
+      // Simple interactive functionality
+      document.addEventListener('DOMContentLoaded', function() {
+        const buttons = document.querySelectorAll('.btn');
+        buttons.forEach(button => {
+          button.addEventListener('click', function(e) {
+            e.preventDefault();
+            alert('StrategyBot is ready to help you! This is a demo version. The full React application with AI chat functionality is available when the development server is properly configured.');
+          });
+        });
+      });
+    </script>
+  </body>
+</html>
+

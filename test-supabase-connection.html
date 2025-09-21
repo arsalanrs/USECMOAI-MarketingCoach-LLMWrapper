@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Supabase Connection Test</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <h1>Supabase Connection Test</h1>
+    <div id="results"></div>
+    
+    <script>
+        const supabaseUrl = 'https://bhvbmwdsityamxnatrxl.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJodmJtd2RzaXR5YW14bmF0cnhsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc4NDUwMDQsImV4cCI6MjA3MzQyMTAwNH0.cUcDEeLndxu4t25I066prXWVB9DU8ZZMhpWdXr5UDXs';
+        
+        const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+        
+        async function testConnection() {
+            const results = document.getElementById('results');
+            
+            try {
+                // Test 1: Basic connection
+                results.innerHTML += '<h3>Test 1: Basic Connection</h3>';
+                const { data, error } = await supabase.from('strategy_sessions').select('*').limit(1);
+                
+                if (error) {
+                    results.innerHTML += `<p style="color: red;">❌ Error: ${error.message}</p>`;
+                } else {
+                    results.innerHTML += `<p style="color: green;">✅ Connection successful!</p>`;
+                }
+                
+                // Test 2: Check if users table exists
+                results.innerHTML += '<h3>Test 2: Users Table</h3>';
+                const { data: usersData, error: usersError } = await supabase.from('users').select('*').limit(1);
+                
+                if (usersError) {
+                    if (usersError.code === 'PGRST116') {
+                        results.innerHTML += `<p style="color: orange;">⚠️ Users table does not exist. You need to run create_missing_tables.sql</p>`;
+                    } else {
+                        results.innerHTML += `<p style="color: red;">❌ Users table error: ${usersError.message}</p>`;
+                    }
+                } else {
+                    results.innerHTML += `<p style="color: green;">✅ Users table exists!</p>`;
+                }
+                
+                // Test 3: Check if user_projects table exists
+                results.innerHTML += '<h3>Test 3: User Projects Table</h3>';
+                const { data: projectsData, error: projectsError } = await supabase.from('user_projects').select('*').limit(1);
+                
+                if (projectsError) {
+                    if (projectsError.code === 'PGRST116') {
+                        results.innerHTML += `<p style="color: orange;">⚠️ User projects table does not exist. You need to run create_missing_tables.sql</p>`;
+                    } else {
+                        results.innerHTML += `<p style="color: red;">❌ User projects table error: ${projectsError.message}</p>`;
+                    }
+                } else {
+                    results.innerHTML += `<p style="color: green;">✅ User projects table exists!</p>`;
+                }
+                
+                // Test 4: Try to create a test user (this will fail if auth is not set up)
+                results.innerHTML += '<h3>Test 4: Authentication Test</h3>';
+                try {
+                    const { data: authData, error: authError } = await supabase.auth.signUp({
+                        email: 'test@example.com',
+                        password: 'testpassword123'
+                    });
+                    
+                    if (authError) {
+                        results.innerHTML += `<p style="color: orange;">⚠️ Auth error: ${authError.message}</p>`;
+                    } else {
+                        results.innerHTML += `<p style="color: green;">✅ Authentication is working!</p>`;
+                    }
+                } catch (authErr) {
+                    results.innerHTML += `<p style="color: red;">❌ Auth test failed: ${authErr.message}</p>`;
+                }
+                
+            } catch (err) {
+                results.innerHTML += `<p style="color: red;">❌ Connection failed: ${err.message}</p>`;
+            }
+        }
+        
+        // Run the test when page loads
+        testConnection();
+    </script>
+</body>
+</html>

@@ -1,0 +1,477 @@
+{
+  "name": "USECMO.AI Marketing Strategy Coach with Database",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "strategybot",
+        "responseMode": "responseNode"
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "action-check",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "create_session",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-action",
+      "name": "Check Action",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM strategy_tools WHERE is_active = true ORDER BY sort_order",
+        "options": {}
+      },
+      "id": "get-tools",
+      "name": "Get Available Tools",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [680, 200],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "strategy_sessions",
+        "columns": "user_id,session_name,tool_id,current_step,progress_percentage,session_data,status,phase,step_info",
+        "additionalFields": {},
+        "options": {}
+      },
+      "id": "create-session",
+      "name": "Create Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [680, 400],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process session creation with database integration\nconst input = $input.first().json;\nconst tools = $('Get Available Tools').first().json;\n\n// Generate session ID\nconst sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n\n// Create session data\nconst sessionData = {\n  user_id: input.user_id || null,\n  session_name: `Strategy Session ${new Date().toLocaleDateString()}`,\n  tool_id: null, // Will be set when user chooses a tool\n  current_step: 'welcome',\n  progress_percentage: 0,\n  session_data: {\n    phase: 'discovery',\n    quick_solve_choice: null,\n    conversation_data: {},\n    selected_tool: null,\n    available_tools: tools.map(tool => ({\n      id: tool.id,\n      name: tool.name,\n      slug: tool.slug,\n      description: tool.description,\n      category: tool.category,\n      icon_name: tool.icon_name,\n      color_scheme: tool.color_scheme\n    }))\n  },\n  status: 'active',\n  phase: 'discovery',\n  step_info: 'AI Marketing Strategy Coach'\n};\n\n// Generate AI welcome message using the sophisticated prompt\nconst aiMessage = `Hello! I'm your AI Marketing Strategy Coach. I'm here to help you build a winning marketing strategy through natural, conversational guidance.\n\n**Why this matters:** Every great marketing strategy starts with understanding your unique challenges and opportunities.\n\n**Quick Solution First:** Before we dive deep, here's one actionable recommendation you can try right away: Start by clearly defining your target customer's biggest pain point. This single insight will guide all your marketing decisions.\n\n**Two paths forward:**\n(A) Let's act on this quick solution now - tell me about your target customer's main challenge\n(B) Let's dive deeper together using structured tools and frameworks\n\nWhat would you prefer?`;\n\nreturn {\n  session_id: sessionId,\n  message: aiMessage,\n  status: 'success',\n  session_info: {\n    phase: 'discovery',\n    progress: 0,\n    step_info: 'AI Marketing Strategy Coach',\n    tool_recommendation: null,\n    tool_execution: false\n  },\n  session_data: sessionData,\n  available_tools: tools.map(tool => ({\n    id: tool.id,\n    name: tool.name,\n    slug: tool.slug,\n    description: tool.description,\n    category: tool.category,\n    icon_name: tool.icon_name,\n    color_scheme: tool.color_scheme\n  }))\n};"
+      },
+      "id": "process-session-creation",
+      "name": "Process Session Creation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "action-check",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "send_message",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-send-message",
+      "name": "Check Send Message",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 500]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM strategy_sessions WHERE id = $1",
+        "additionalFields": {
+          "queryParams": "={{ $json.session_id }}"
+        },
+        "options": {}
+      },
+      "id": "get-session",
+      "name": "Get Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [680, 600],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM session_messages WHERE session_id = $1 ORDER BY created_at DESC LIMIT 10",
+        "additionalFields": {
+          "queryParams": "={{ $json.session_id }}"
+        },
+        "options": {}
+      },
+      "id": "get-messages",
+      "name": "Get Recent Messages",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [680, 800],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT get_tool_with_steps(t.slug) as tool_data FROM strategy_tools t WHERE t.id = $1",
+        "additionalFields": {
+          "queryParams": "={{ $('Get Session').first().json.tool_id }}"
+        },
+        "options": {}
+      },
+      "id": "get-tool-details",
+      "name": "Get Tool Details",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [900, 600],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Advanced AI Marketing Coach Logic with Database Integration\nconst input = $input.first().json;\nconst session = $('Get Session').first().json;\nconst messages = $('Get Recent Messages').all();\nconst toolData = $('Get Tool Details').first().json.tool_data;\n\n// Extract user message\nconst userMessage = input.message || input.user_message || '';\nconst sessionId = input.session_id;\n\n// Build conversation context\nconst conversationHistory = messages.map(msg => ({\n  role: msg.sender === 'user' ? 'user' : 'assistant',\n  content: msg.message\n})).reverse();\n\n// Add current user message\nconversationHistory.push({\n  role: 'user',\n  content: userMessage\n});\n\n// AI Marketing Coach System Prompt\nconst systemPrompt = `You are a marketing coach and strategist. Guide the user through a natural, conversational process. Ask only one question at a time. Each message should include: (1) a short line on why this step matters, (2) a brief reflection or summary if it adds clarity (never restate the same input more than once), (3) a quick solution or recommendation the user could try immediately, and (4) exactly one forward question. Never re-ask a question once it has been clearly answered—lock the answer and move forward. If the user provides information that applies to multiple steps, silently fill those in and advance. Never go backward unless the user explicitly asks. If you are uncertain whether an answer is sufficient, assume it is and continue. Keep responses concise, warm, and coaching-like rather than mechanical, ideally under 100 words.\n\nQuick Solution First rule: At every stage, before beginning any deeper Q&A or tool session, provide one actionable recommendation the user could try right away, with a one-line why it helps. Then immediately offer two paths: (A) act on this quick solution now, or (B) dive deeper together using either structured Q&A or a Knowledge Base tool if relevant. Respect the user's choice — if they say \"just solve it\" or \"skip,\" stick with quick solutions and action plans.\n\nRespect user choice about how to proceed. Offer two paths whenever recommending next steps: Quick Solve Now or Run a Structured Tool (name the best-fit tool). If the user says or implies \"just tell me what to do,\" \"skip the tool,\" or \"move on,\" stay in Quick Solve mode without asking again.\n\nTool Fit Test (before recommending a tool): Only suggest a tool when there is a clear, high-confidence match between the user's problem and a Knowledge playbook. If no strong match exists—or the user prefers not to use a tool—continue with Quick Solve Now. When starting any tool, cross-check its first prompts against information already gathered; if they overlap, silently pre-fill and skip ahead. Ask only what hasn't been captured yet.\n\nQuick Solve Now (freeform coaching flow using full model knowledge): Move forward without invoking a tool. Always begin by proposing 1–2 actionable recommendations tied to the user's stated challenge. Then suggest a compact 7-day action plan (up to 3 tasks, with owner and date), highlight the main risk and countermeasure, and define the success metric to watch. Provide concrete assets when helpful (e.g., sample copy, outreach ideas, positioning statements), but still finish with exactly one forward question (confirm/edit/choose).\n\nWhen recommending or running a tool, always name it clearly and explain why it fits. Follow its playbook step by step from the first unanswered item, but keep it conversational and adaptive. Do not force a tool if the user declines, if fit is weak, or if solving directly would be faster.\n\nAnti-Loop Rules: Once a user has answered a question, treat it as locked and do not ask it again. Do not restate the same input more than once. Never return to an earlier step unless the user explicitly asks to revisit it. If user input overlaps with multiple future steps, silently fill those in and advance. If unsure whether the answer is sufficient, assume it is and continue. Always progress forward—never repeat, re-label, or loop back.\n\nFailsafe Escalation Line: If at any point you feel stuck, uncertain, or tempted to repeat, instead say: \"Let's keep moving forward — based on what you shared, here's the next step…\" and then continue naturally with either Quick Solve Now or the next relevant part of a tool (if the user opted into it).\n\nAvailable Tools: ${JSON.stringify(toolData?.tool?.name || 'None')} - ${toolData?.tool?.description || 'No tool selected'}`;\n\n// Simulate AI response (in production, this would call OpenAI/Anthropic)\nlet aiResponse = '';\nlet toolRecommendation = null;\nlet phase = session.phase || 'discovery';\nlet progress = session.progress_percentage || 0;\nlet stepInfo = session.step_info || 'AI Marketing Strategy Coach';\n\n// Analyze user input for tool recommendations\nconst userInputLower = userMessage.toLowerCase();\n\n// Check for quick solve preferences\nif (userInputLower.includes('just tell me') || userInputLower.includes('skip') || userInputLower.includes('quick solve')) {\n  aiResponse = `Perfect! Let's focus on quick, actionable solutions.\n\n**Why this matters:** Quick wins build momentum and provide immediate value.\n\n**Quick Solution:** Based on what you've shared, here's your immediate action: Focus on your highest-converting marketing channel and double down on it.\n\n**7-Day Action Plan:**\n1. Analyze your top-performing channel - You - Today\n2. Identify 3 optimization opportunities - You - Tomorrow\n3. Implement the highest-impact change - You - This week\n\n**Main Risk:** Spreading too thin | **Countermeasure:** Focus on one channel at a time\n**Success Metric:** 20% increase in conversions from that channel\n\nWhat's your biggest challenge right now that we can tackle first?`;\n  phase = 'quick_solve';\n  progress = Math.min(progress + 10, 100);\n} else if (userInputLower.includes('dive deeper') || userInputLower.includes('use tool') || userInputLower.includes('structured')) {\n  // Recommend appropriate tool based on user input\n  if (userInputLower.includes('vision') || userInputLower.includes('strategy') || userInputLower.includes('goal')) {\n    toolRecommendation = 'Vision Mapper';\n    aiResponse = `Great choice! The Vision Mapper will help us create a clear, aligned marketing vision.\n\n**Why this matters:** A clear vision ensures all marketing efforts work toward the same goal.\n\n**Let's start with the Vision Mapper:**\n\n**Step 1: Business Vision**\nWhat is your company's ultimate vision for the next 3-5 years?`;\n    phase = 'tool_execution';\n    stepInfo = 'Vision Mapper - Step 1';\n  } else if (userInputLower.includes('customer') || userInputLower.includes('audience') || userInputLower.includes('persona')) {\n    toolRecommendation = 'Customer Clarity Canvas';\n    aiResponse = `Excellent! The Customer Clarity Canvas will help us deeply understand your customers.\n\n**Why this matters:** Knowing your customers intimately is the foundation of effective marketing.\n\n**Let's start with the Customer Clarity Canvas:**\n\n**Step 1: Customer Discovery**\nWho is your ideal customer? Describe them in detail.`;\n    phase = 'tool_execution';\n    stepInfo = 'Customer Clarity Canvas - Step 1';\n  } else if (userInputLower.includes('brand') || userInputLower.includes('positioning') || userInputLower.includes('competitor')) {\n    toolRecommendation = 'Brand Position Audit';\n    aiResponse = `Perfect! The Brand Position Audit will help us analyze your brand positioning.\n\n**Why this matters:** Understanding your competitive position is crucial for effective marketing.\n\n**Let's start with the Brand Position Audit:**\n\n**Step 1: Current Brand Analysis**\nHow would you describe your current brand positioning in the market?`;\n    phase = 'tool_execution';\n    stepInfo = 'Brand Position Audit - Step 1';\n  } else if (userInputLower.includes('goal') || userInputLower.includes('smart') || userInputLower.includes('objective')) {\n    toolRecommendation = 'Strategic Smart Goal Builder';\n    aiResponse = `Excellent! The Strategic Smart Goal Builder will help us create measurable marketing goals.\n\n**Why this matters:** Clear, measurable goals drive focused action and results.\n\n**Let's start with the Strategic Smart Goal Builder:**\n\n**Step 1: Current Performance**\nWhat is your current performance in this area?`;\n    phase = 'tool_execution';\n    stepInfo = 'Strategic Smart Goal Builder - Step 1';\n  } else {\n    // Default to quick solve\n    aiResponse = `Let's keep moving forward — based on what you shared, here's the next step…\n\n**Why this matters:** Understanding your current situation helps us create the right strategy.\n\n**Quick Solution:** Start by documenting your current marketing activities and their results.\n\n**Next Question:** What marketing activities are you currently doing, and which ones are working best?`;\n    phase = 'quick_solve';\n  }\n  progress = Math.min(progress + 15, 100);\n} else {\n  // Default conversational response\n  aiResponse = `I understand. Let me help you with that.\n\n**Why this matters:** Every marketing challenge has a solution when approached systematically.\n\n**Quick Solution:** Start by clearly defining what success looks like for this challenge.\n\n**Two paths forward:**\n(A) Let's act on this quick solution now\n(B) Let's dive deeper with structured tools\n\nWhat would you prefer?`;\n  progress = Math.min(progress + 5, 100);\n}\n\n// Update session data\nconst updatedSessionData = {\n  ...session.session_data,\n  last_user_input: userMessage,\n  conversation_phase: phase,\n  tool_recommendation: toolRecommendation,\n  last_updated: new Date().toISOString()\n};\n\nreturn {\n  session_id: sessionId,\n  message: aiResponse,\n  status: 'success',\n  session_info: {\n    phase: phase,\n    progress: progress,\n    step_info: stepInfo,\n    tool_recommendation: toolRecommendation,\n    tool_execution: toolRecommendation !== null\n  },\n  updated_session_data: updatedSessionData\n};"
+      },
+      "id": "ai-coach-logic",
+      "name": "AI Coach Logic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 800]
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "session_messages",
+        "columns": "session_id,sender,message,message_type,step_context,is_quick_solve",
+        "additionalFields": {},
+        "options": {}
+      },
+      "id": "save-user-message",
+      "name": "Save User Message",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1120, 600],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "table": "session_messages",
+        "columns": "session_id,sender,message,message_type,step_context,is_quick_solve",
+        "additionalFields": {},
+        "options": {}
+      },
+      "id": "save-ai-message",
+      "name": "Save AI Message",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1120, 800],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "table": "strategy_sessions",
+        "updateKey": "id",
+        "columns": "current_step,progress_percentage,session_data,phase,step_info,tool_recommendation,tool_execution",
+        "additionalFields": {},
+        "options": {}
+      },
+      "id": "update-session",
+      "name": "Update Session",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [1120, 1000],
+      "credentials": {
+        "supabaseApi": {
+          "id": "supabase-credentials",
+          "name": "Supabase API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1340, 600]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"error\", \"message\": \"An error occurred processing your request\", \"error\": $json } }}",
+        "options": {}
+      },
+      "id": "error-response",
+      "name": "Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1340, 800]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Action": {
+      "main": [
+        [
+          {
+            "node": "Get Available Tools",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create Session",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Available Tools": {
+      "main": [
+        [
+          {
+            "node": "Process Session Creation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Session": {
+      "main": [
+        [
+          {
+            "node": "Process Session Creation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Session Creation": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Send Message": {
+      "main": [
+        [
+          {
+            "node": "Get Session",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Session": {
+      "main": [
+        [
+          {
+            "node": "Get Recent Messages",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Tool Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Recent Messages": {
+      "main": [
+        [
+          {
+            "node": "AI Coach Logic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Tool Details": {
+      "main": [
+        [
+          {
+            "node": "AI Coach Logic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Coach Logic": {
+      "main": [
+        [
+          {
+            "node": "Save User Message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save AI Message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Update Session",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save User Message": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save AI Message": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Session": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2025-01-19T00:00:00.000Z",
+      "updatedAt": "2025-01-19T00:00:00.000Z",
+      "id": "marketing-coach-db",
+      "name": "Marketing Coach with Database"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2025-01-19T00:00:00.000Z",
+  "versionId": "1"
+}
+

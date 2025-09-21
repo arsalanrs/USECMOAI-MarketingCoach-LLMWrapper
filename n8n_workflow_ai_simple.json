@@ -1,0 +1,80 @@
+{
+  "name": "USECMO.AI Marketing Strategy Coach - AI Simple",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "strategybot",
+        "responseMode": "responseNode"
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// AI-Powered Marketing Strategy Coach - Simple Version\nconst input = $input.first().json;\n\nconsole.log('=== AI MARKETING COACH ===');\nconsole.log('Input received:', input);\n\n// Generate session ID\nconst sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n\n// Hardcoded 18 Marketing Strategy Tools\nconst tools = [\n  { id: '1', name: 'Vision Mapper', description: 'Helps define a clear, inspiring vision for your marketing efforts', category: 'strategy' },\n  { id: '2', name: 'Strategic Smart Goal Builder', description: 'Guides you in creating Specific, Measurable, Achievable, Relevant, and Time-bound marketing goals', category: 'strategy' },\n  { id: '3', name: 'Strategy-to-Action Roadmap', description: 'Translates high-level strategy into actionable steps and timelines', category: 'strategy' },\n  { id: '4', name: 'Brand Position Audit', description: 'Analyzes your current brand positioning and identifies opportunities for differentiation', category: 'analysis' },\n  { id: '5', name: 'Customer Clarity Canvas', description: 'Helps you deeply understand your target customers, their pains, gains, and jobs-to-be-done', category: 'analysis' },\n  { id: '6', name: 'Customer Journey Blueprint', description: 'Maps out the entire customer experience to identify touchpoints and optimization opportunities', category: 'analysis' },\n  { id: '7', name: 'Marketing Audit Checklist', description: 'A comprehensive checklist to evaluate your current marketing activities and identify gaps', category: 'analysis' },\n  { id: '8', name: 'Root Cause Explorer', description: 'Helps identify the underlying causes of marketing challenges, not just the symptoms', category: 'analysis' },\n  { id: '9', name: 'Priority Focus Grid', description: 'Assists in prioritizing marketing initiatives based on impact and effort', category: 'planning' },\n  { id: '10', name: 'RACI Clarity Chart', description: 'Defines roles and responsibilities for marketing projects (Responsible, Accountable, Consulted, Informed)', category: 'planning' },\n  { id: '11', name: 'Go-to-Market Strategy', description: 'Develops a comprehensive plan for launching new products or services', category: 'strategy' },\n  { id: '12', name: 'Competitive Analysis', description: 'In-depth analysis of competitors' strategies, strengths, and weaknesses', category: 'analysis' },\n  { id: '13', name: 'Budget Allocator', description: 'Optimizes marketing budget allocation across different channels and initiatives', category: 'planning' },\n  { id: '14', name: 'Channel Optimizer', description: 'Identifies and optimizes the most effective marketing channels for customer acquisition', category: 'optimization' },\n  { id: '15', name: 'Messaging Framework', description: 'Crafts compelling and consistent messaging for different audience segments', category: 'strategy' },\n  { id: '16', name: 'KPI Tracker', description: 'Sets up and tracks Key Performance Indicators to measure marketing success', category: 'optimization' },\n  { id: '17', name: 'SWOT Analysis', description: 'Identifies internal strengths and weaknesses, and external opportunities and threats', category: 'analysis' },\n  { id: '18', name: 'Porters Five Forces', description: 'Analyzes industry attractiveness and competitive intensity', category: 'analysis' }\n];\n\n// Check if this is a session creation or message\nconst action = input.action;\nconst userMessage = input.message || '';\n\nif (action === 'create_session') {\n  // Session creation response with AI-style welcome\n  const welcomeMessage = `Hello! I'm your AI Marketing Strategy Coach. I'm here to help you build a winning marketing strategy through natural, conversational guidance.\n\n**Why this matters:** Every great marketing strategy starts with understanding your unique challenges and opportunities.\n\n**Quick Solution First:** Before we dive deep, here's one actionable recommendation you can try right away: Start by clearly defining your target customer's biggest pain point. This single insight will guide all your marketing decisions.\n\n**Two paths forward:**\n(A) Let's act on this quick solution now - tell me about your target customer's main challenge\n(B) Let's dive deeper together using structured tools and frameworks\n\nWhat would you prefer?`;\n  \n  return {\n    status: 'success',\n    session_id: sessionId,\n    message: welcomeMessage,\n    session_info: {\n      phase: 'discovery',\n      progress: 0,\n      step_info: 'AI Marketing Strategy Coach',\n      tool_recommendation: null,\n      tool_execution: false\n    },\n    available_tools: tools\n  };\n} else {\n  // AI-powered message processing\n  const userInputLower = userMessage.toLowerCase();\n  let aiResponse = '';\n  let toolRecommendation = null;\n  let phase = 'discovery';\n  let progress = 0;\n  let stepInfo = 'AI Marketing Strategy Coach';\n  \n  // AI-powered tool detection and response generation\n  if (userInputLower.includes('smart goal') || userInputLower.includes('smart goals') || userInputLower.includes('kpi') || userInputLower.includes('metrics') || userInputLower.includes('performance') || userInputLower.includes('objectives')) {\n    toolRecommendation = 'Strategic Smart Goal Builder';\n    aiResponse = `Excellent! I can see you want to set up SMART goals. The Strategic Smart Goal Builder will help us create measurable marketing goals.\n\n**Why this matters:** Clear, measurable goals drive focused action and results.\n\n**Let's start with the Strategic Smart Goal Builder:**\n\n**Step 1: Current Performance**\nWhat is your current performance in this area?`;\n    stepInfo = 'Strategic Smart Goal Builder - Step 1';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (userInputLower.includes('content') || userInputLower.includes('seo') || userInputLower.includes('blog') || userInputLower.includes('writing') || userInputLower.includes('copy')) {\n    toolRecommendation = 'Content Strategy';\n    aiResponse = `Perfect! I can see you want to improve your content strategy. The Content Strategy will help us plan your content marketing approach.\n\n**Why this matters:** Strategic content drives engagement and conversions.\n\n**Let's start with the Content Strategy:**\n\n**Step 1: Content Goals**\nWhat are your main content marketing goals?`;\n    stepInfo = 'Content Strategy - Step 1';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (userInputLower.includes('conversion') || userInputLower.includes('funnel') || userInputLower.includes('sales') || userInputLower.includes('roi') || userInputLower.includes('optimization')) {\n    toolRecommendation = 'Conversion Optimizer';\n    aiResponse = `Excellent! I can see you want to optimize your conversions. The Conversion Optimizer will help us improve your sales funnel.\n\n**Why this matters:** Optimizing conversions directly impacts your revenue.\n\n**Let's start with the Conversion Optimizer:**\n\n**Step 1: Current Funnel Analysis**\nWhat does your current sales funnel look like?`;\n    stepInfo = 'Conversion Optimizer - Step 1';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (userInputLower.includes('brand') || userInputLower.includes('positioning') || userInputLower.includes('competitor') || userInputLower.includes('competitive')) {\n    toolRecommendation = 'Brand Position Audit';\n    aiResponse = `Perfect! I can see you're working on brand positioning. The Brand Position Audit will help us analyze your brand positioning.\n\n**Why this matters:** Understanding your competitive position is crucial for effective marketing.\n\n**Let's start with the Brand Position Audit:**\n\n**Step 1: Current Brand Analysis**\nHow would you describe your current brand positioning in the market?`;\n    stepInfo = 'Brand Position Audit - Step 1';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (userInputLower.includes('customer') || userInputLower.includes('audience') || userInputLower.includes('persona') || userInputLower.includes('target market')) {\n    toolRecommendation = 'Customer Clarity Canvas';\n    aiResponse = `Excellent! I can see you want to understand your customers better. The Customer Clarity Canvas will help us deeply understand your customers.\n\n**Why this matters:** Knowing your customers intimately is the foundation of effective marketing.\n\n**Let's start with the Customer Clarity Canvas:**\n\n**Step 1: Customer Discovery**\nWho is your ideal customer? Describe them in detail.`;\n    stepInfo = 'Customer Clarity Canvas - Step 1';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (userInputLower.includes('vision') || userInputLower.includes('strategy') || userInputLower.includes('goal') || userInputLower.includes('planning')) {\n    toolRecommendation = 'Vision Mapper';\n    aiResponse = `Great! I can see you're working on vision and strategy. The Vision Mapper will help us create a clear, aligned marketing vision.\n\n**Why this matters:** A clear vision ensures all marketing efforts work toward the same goal.\n\n**Let's start with the Vision Mapper:**\n\n**Step 1: Business Vision**\nWhat is your company's ultimate vision for the next 3-5 years?`;\n    stepInfo = 'Vision Mapper - Step 1';\n    phase = 'tool_execution';\n    progress = 15;\n  } else if (userInputLower.includes('just tell me') || userInputLower.includes('skip') || userInputLower.includes('quick solve')) {\n    aiResponse = `Perfect! Let's focus on quick, actionable solutions.\n\n**Why this matters:** Quick wins build momentum and provide immediate value.\n\n**Quick Solution:** Based on what you've shared, here's your immediate action: Focus on your highest-converting marketing channel and double down on it.\n\n**7-Day Action Plan:**\n1. Analyze your top-performing channel - You - Today\n2. Identify 3 optimization opportunities - You - Tomorrow\n3. Implement the highest-impact change - You - This week\n\n**Main Risk:** Spreading too thin | **Countermeasure:** Focus on one channel at a time\n**Success Metric:** 20% increase in conversions from that channel\n\nWhat's your biggest challenge right now that we can tackle first?`;\n    phase = 'quick_solve';\n    progress = 35;\n  } else {\n    // AI-powered default response\n    aiResponse = `I understand. Let me help you with that.\n\n**Why this matters:** Every marketing challenge has a solution when approached systematically.\n\n**Quick Solution:** Start by clearly defining what success looks like for this challenge.\n\n**Two paths forward:**\n(A) Let's act on this quick solution now\n(B) Let's dive deeper with structured tools\n\nWhat would you prefer?`;\n    progress = 5;\n  }\n  \n  return {\n    status: 'success',\n    session_id: input.session_id || sessionId,\n    message: aiResponse,\n    session_info: {\n      phase: phase,\n      progress: progress,\n      step_info: stepInfo,\n      tool_recommendation: toolRecommendation,\n      tool_execution: toolRecommendation !== null\n    },\n    available_tools: tools\n  };\n}"
+      },
+      "id": "ai-coach-logic",
+      "name": "AI Coach Logic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [680, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Coach Logic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Coach Logic": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2025-01-19T00:00:00.000Z",
+      "updatedAt": "2025-01-19T00:00:00.000Z",
+      "id": "marketing-coach-ai-simple",
+      "name": "Marketing Coach - AI Simple"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2025-01-19T00:00:00.000Z",
+  "versionId": "1"
+}
+
