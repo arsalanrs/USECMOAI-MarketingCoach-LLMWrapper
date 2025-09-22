@@ -217,7 +217,7 @@ const Chat: React.FC = () => {
     // Redirect to projects page or start new session
     if (user) {
       window.location.href = '/projects';
-    } else {
+        } else {
       // For non-authenticated users, just start a new chat
       window.location.href = '/chat';
     }
@@ -273,7 +273,7 @@ const Chat: React.FC = () => {
           setShowSaveModal(false);
           setNewProjectName('');
           setNewProjectDescription('');
-        } else {
+          } else {
           alert('Failed to save conversation to new project');
         }
       } else {
@@ -366,20 +366,20 @@ const Chat: React.FC = () => {
 
     setSaving(true);
     const userInput = inputValue.trim();
-    
+
     // Extract information from user input
     extractInformation(userInput);
     
-    // Add user message to UI immediately
-    const userMessage: ChatMessage = {
+      // Add user message to UI immediately
+      const userMessage: ChatMessage = {
       id: Date.now().toString(),
-      message: userInput,
+        message: userInput,
       sender: 'user',
       timestamp: new Date().toISOString(),
       sessionId: currentSessionId
-    };
+      };
     
-    setMessages(prev => [...prev, userMessage]);
+      setMessages(prev => [...prev, userMessage]);
     setInputValue('');
     setIsTyping(true);
 
@@ -393,19 +393,22 @@ const Chat: React.FC = () => {
         timestamp: m.timestamp
       }));
       
-      const n8nResponse = await sendMessageToBot(currentSessionId, userInput, conversationHistory);
+      const n8nResponse = await sendMessageToBot(currentSessionId, userInput, conversationHistory, user?.id);
       
-      if (n8nResponse.status === 'success') {
+      console.log('🔍 N8N Response:', n8nResponse);
+      console.log('🔍 Success check:', n8nResponse.success, n8nResponse.status);
+      
+      if (n8nResponse.success === true || n8nResponse.status === 'success') {
         addDebugLog('n8n response received successfully');
         
         // Update session info from n8n response
         setSessionInfo(prev => ({
           ...prev,
-          phase: n8nResponse.phase,
-          progress: n8nResponse.progress,
-          step_info: n8nResponse.step_info,
-          tool_recommendation: n8nResponse.tool_recommendation,
-          tool_execution: n8nResponse.tool_execution
+            phase: n8nResponse.session_info?.phase || n8nResponse.phase,
+            progress: n8nResponse.session_info?.progress || n8nResponse.progress,
+            step_info: n8nResponse.session_info?.step_info || n8nResponse.step_info,
+            tool_recommendation: n8nResponse.session_info?.tool_recommendation || n8nResponse.tool_recommendation,
+            tool_execution: n8nResponse.session_info?.tool_execution || n8nResponse.tool_execution
         }));
         
         // Add bot response
@@ -455,10 +458,10 @@ const Chat: React.FC = () => {
           }, 1000);
         }
         
-        } else {
+      } else {
         addDebugLog('n8n failed, using fallback AI');
         throw new Error('n8n response failed');
-        }
+      }
       
       } catch (n8nError) {
       addDebugLog(`n8n error: ${n8nError instanceof Error ? n8nError.message : 'Unknown error'}`);
@@ -582,7 +585,7 @@ const Chat: React.FC = () => {
                 }));
                 setMessages(chatMessages);
                 addDebugLog(`Loaded ${chatMessages.length} messages from database`);
-              } else {
+    } else {
                 // Fallback to stored messages
                 const storedMessages = getStoredMessages(sessionId);
                 if (storedMessages && storedMessages.length > 0) {
@@ -756,7 +759,7 @@ const Chat: React.FC = () => {
               className="w-full border border-gray-300 hover:bg-gray-50 text-gray-700 px-6 py-3 rounded-xl font-semibold transition-colors"
             >
               Start New Session
-            </button>
+          </button>
           </div>
           <p className="text-xs text-gray-500 mt-4">
             If the problem persists, the AI coach will work in offline mode.
@@ -768,7 +771,7 @@ const Chat: React.FC = () => {
 
   // Show conversation completion screen if conversation is complete
   if (isConversationComplete && conversationSummary && finalOutput) {
-    return (
+  return (
       <ConversationComplete
         summary={conversationSummary}
         finalOutput={finalOutput}
@@ -805,7 +808,6 @@ const Chat: React.FC = () => {
                 <h1 className="text-2xl font-bold text-gray-900">USECMO AI</h1>
                 <p className="text-sm text-gray-600">
                   {sessionInfo.step_info || 'AI Marketing Strategy Coach'}
-                  {sessionInfo.progress && ` • ${sessionInfo.progress}%`}
                 </p>
               </div>
             </div>
@@ -847,23 +849,23 @@ const Chat: React.FC = () => {
                 >
                 Debug
                 </button>
+              </div>
             </div>
-          </div>
           
           {/* Progress Bar */}
           {sessionInfo.progress && sessionInfo.progress > 0 && (
           <div className="mt-4">
             <div className="flex items-center justify-between text-sm text-gray-600 mb-2">
-                <span>Strategy Progress</span>
-                <span>{sessionInfo.progress}%</span>
-            </div>
+                <span>Tool Progress</span>
+                <span>{sessionInfo.tool_in_use ? `${sessionInfo.tool_step || 1}/${sessionInfo.tool_in_use === 'customer_clarity_canvas' ? '6' : '5'}` : 'Not Started'}</span>
+                  </div>
             <div className="w-full bg-gray-200 rounded-full h-2">
               <div
                   className="bg-gradient-to-r from-gradient-from to-gradient-to h-2 rounded-full transition-all duration-500"
-                  style={{ width: `${sessionInfo.progress}%` }}
+                  style={{ width: sessionInfo.tool_in_use ? `${((sessionInfo.tool_step || 1) / (sessionInfo.tool_in_use === 'customer_clarity_canvas' ? 6 : 5)) * 100}%` : '0%' }}
               />
-            </div>
-          </div>
+                  </div>
+              </div>
           )}
 
           {/* Demo Notice for Non-Authenticated Users */}
@@ -905,20 +907,20 @@ const Chat: React.FC = () => {
                     <p className="text-xs text-gray-500 mt-1">
                       {sessionInfo.step_info && sessionInfo.step_info.replace(/_/g, ' ')}
                     </p>
-                  </div>
                 </div>
+            </div>
                 <div className="text-right">
                   <div className="text-sm font-medium text-gray-700">
-                    {sessionInfo.progress}%
-                  </div>
+                    {sessionInfo.tool_in_use ? `${sessionInfo.tool_step || 1}/${sessionInfo.tool_in_use === 'customer_clarity_canvas' ? '6' : '5'}` : 'Not Started'}
+          </div>
                   <div className="w-16 bg-gray-200 rounded-full h-2 mt-1">
                     <div 
                       className="bg-gradient-to-r from-gradient-from to-gradient-to h-2 rounded-full transition-all duration-500"
-                      style={{ width: `${sessionInfo.progress}%` }}
+                      style={{ width: sessionInfo.tool_in_use ? `${((sessionInfo.tool_step || 1) / (sessionInfo.tool_in_use === 'customer_clarity_canvas' ? 6 : 5)) * 100}%` : '0%' }}
                     ></div>
-                  </div>
-                </div>
-              </div>
+            </div>
+          </div>
+        </div>
             </motion.div>
           )}
         </motion.div>
@@ -930,7 +932,7 @@ const Chat: React.FC = () => {
           <AnimatePresence>
             {messages.map((message, index) => (
               <motion.div
-                key={message.id}
+              key={message.id}
                 initial={{ opacity: 0, y: 20, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -20, scale: 0.95 }}
@@ -940,14 +942,14 @@ const Chat: React.FC = () => {
                   type: "spring",
                   stiffness: 100
                 }}
-                className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
+              className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+            >
                 <div className={`flex items-start space-x-3 max-w-3xl ${message.sender === 'user' ? 'flex-row-reverse space-x-reverse' : ''}`}>
                   {/* Avatar */}
                   <motion.div 
                     whileHover={{ scale: 1.1 }}
                     className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 shadow-md ${
-                      message.sender === 'user'
+                  message.sender === 'user'
                         ? 'bg-blue-600 border-2 border-blue-200' 
                         : 'bg-white border-2 border-blue-200'
                     }`}
@@ -973,18 +975,18 @@ const Chat: React.FC = () => {
                     </motion.div>
                     <p className={`text-xs mt-2 ${
                       message.sender === 'user' ? 'text-gray-500' : 'text-gray-400'
-                      }`}>
-                        {new Date(message.timestamp).toLocaleTimeString()}
-                      </p>
+                    }`}>
+                      {new Date(message.timestamp).toLocaleTimeString()}
+                    </p>
                   </div>
                 </div>
               </motion.div>
-            ))}
+          ))}
           </AnimatePresence>
           
           {/* Typing Indicator */}
           <AnimatePresence>
-            {isTyping && (
+          {isTyping && (
               <motion.div 
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -997,8 +999,8 @@ const Chat: React.FC = () => {
                     <Bot className="w-5 h-5 text-blue-600" />
                   </div>
                   <div className="bg-white border border-gray-200 rounded-2xl px-6 py-4 shadow-md">
-                    <div className="flex items-center space-x-2">
-                      <div className="flex space-x-1">
+                <div className="flex items-center space-x-2">
+                  <div className="flex space-x-1">
                         <motion.div 
                           className="w-2 h-2 bg-blue-400 rounded-full"
                           animate={{ scale: [1, 1.2, 1] }}
@@ -1014,13 +1016,13 @@ const Chat: React.FC = () => {
                           animate={{ scale: [1, 1.2, 1] }}
                           transition={{ duration: 0.6, repeat: Infinity, delay: 0.4 }}
                         />
-                      </div>
-                      <span className="text-sm text-gray-500">AI is thinking...</span>
-                    </div>
                   </div>
+                      <span className="text-sm text-gray-500">AI is thinking...</span>
                 </div>
+              </div>
+            </div>
               </motion.div>
-            )}
+          )}
           </AnimatePresence>
           
           <div ref={messagesEndRef} />
@@ -1112,7 +1114,7 @@ const Chat: React.FC = () => {
               <div className="space-y-4">
                 {/* Save Option Toggle */}
                 <div className="flex space-x-4">
-                  <button
+            <button
                     onClick={() => setSaveToNewProject(true)}
                     className={`flex-1 py-2 px-4 rounded-lg font-medium transition-colors ${
                       saveToNewProject 
@@ -1131,8 +1133,8 @@ const Chat: React.FC = () => {
                     }`}
                   >
                     Existing Project
-                  </button>
-                </div>
+            </button>
+          </div>
 
                 {saveToNewProject ? (
                   <>
@@ -1147,7 +1149,10 @@ const Chat: React.FC = () => {
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
                         placeholder="Enter project name"
                       />
-                    </div>
+                      <p className="mt-2 text-sm text-gray-500">
+                        💡 Choose a unique name - you can't have two projects with the same name
+                      </p>
+              </div>
                     
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1179,8 +1184,8 @@ const Chat: React.FC = () => {
                         </option>
                       ))}
                     </select>
-                  </div>
-                )}
+        </div>
+      )}
               </div>
               
               <div className="flex items-center justify-end space-x-3 mt-8">
@@ -1197,7 +1202,7 @@ const Chat: React.FC = () => {
                 >
                   Save Conversation
                 </button>
-              </div>
+    </div>
             </motion.div>
           </motion.div>
         )}

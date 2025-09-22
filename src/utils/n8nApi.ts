@@ -34,13 +34,14 @@ const getApiUrl = (): string => {
 };
 
 // Send message to Vercel API
-export async function sendMessageToBot(sessionId: string | undefined, message: string, conversationHistory?: Array<{sender: 'user' | 'bot', message: string, timestamp: string}>): Promise<ApiMessageResponse> {
+export async function sendMessageToBot(sessionId: string | undefined, message: string, conversationHistory?: Array<{sender: 'user' | 'bot', message: string, timestamp: string}>, userId?: string): Promise<ApiMessageResponse> {
   const apiUrl = getApiUrl();
   
   const payload: ApiMessageRequest = {
     session_id: sessionId,
     message: message,
     action: 'send_message',
+    user_id: userId, // Add user_id to payload
     conversation_history: conversationHistory
   };
 
